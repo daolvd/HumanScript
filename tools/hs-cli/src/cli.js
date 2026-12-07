@@ -147,6 +147,7 @@ async function main(argv, { out, err }) {
     }
     if (command === 'status') return require('./status').statusCommand(rest, out);
     if (command === 'skill') return require('./status').skillCommand(rest, out);
+    if (command === 'ide') return require('./ide').ideCommand(rest, out);
     if (command === 'debug-prepare') {
       if (rest.length !== 3) throw new Diag(64, 'debug-prepare is used by the VS Code debug extension');
       const [root, buildDir, options] = rest;

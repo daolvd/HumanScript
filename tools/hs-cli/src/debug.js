@@ -85,7 +85,7 @@ function buildTool(command, args, cwd) {
   return result.stdout;
 }
 
-function prepareDebug(root, buildDir, options = {}) {
+function readDebugSnapshot(root) {
   root = fs.realpathSync(root);
   const cfg = loadProject(root);
   if (!TARGETS.has(cfg.language)) throw new Diag(6, `debug is unsupported for ${cfg.language}`);
@@ -113,12 +113,21 @@ function prepareDebug(root, buildDir, options = {}) {
     if (fs.existsSync(abs)) sources.set(file, sha256(fs.readFileSync(abs)));
   }
   const steps = readSteps(root, cfg.module, plan, sources);
-  const launch = debugBuild(root, cfg, plan, buildDir, options);
+  return { root, cfg, plan, entries, steps, sources };
+}
+
+function checkDebugSnapshot(root, cfg, sources) {
   for (const [file, hash] of sources) {
     if (sha256(fs.readFileSync(safeProjectPath(root, file))) !== hash) {
       throw new Diag(3, `MAP002 file changed during debug preparation: ${file}`);
     }
   }
+}
+
+function prepareDebug(root, buildDir, options = {}) {
+  const { root: base, cfg, plan, entries, steps, sources } = readDebugSnapshot(root);
+  const launch = debugBuild(base, cfg, plan, buildDir, options);
+  checkDebugSnapshot(base, cfg, sources);
   for (const [dir, ext] of [[cfg.src, cfg.ext], [cfg.human, '.hs']]) {
     if (readSide(root, dir, ext).some(({ file }) => !sources.has(file))) {
       throw new Diag(3, 'MAP002 new source appeared during debug preparation');
@@ -128,7 +137,7 @@ function prepareDebug(root, buildDir, options = {}) {
     ? listFiles(buildDir, '.class').map((file) => path.join(buildDir, file))
     : cfg.language === 'rust' ? [launch.program] : [];
   const artifacts = artifactFiles.map((file) => [file, sha256(fs.readFileSync(file))]);
-  return { root, language: cfg.language, entries, steps, sources: [...sources], artifacts, launch };
+  return { root: base, language: cfg.language, entries, steps, sources: [...sources], artifacts, launch };
 }
 
-module.exports = { prepareDebug };
+module.exports = { prepareDebug, readDebugSnapshot, checkDebugSnapshot };

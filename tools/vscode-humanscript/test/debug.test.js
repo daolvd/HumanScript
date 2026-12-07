@@ -79,6 +79,36 @@ test('source-bound Steps reject stale hashes and dangling Step IDs', (t) => {
   assert.match(stale.stderr, /stale source hash/);
 });
 
+test('the read-only IDE commands return counterpart and reviewed line Steps without building', (t) => {
+  const { root, build } = fixture(t, 'java');
+  addJavaSteps(root);
+  const ide = (action, file, line, column = '0') => spawnSync(process.execPath,
+    [path.join(__dirname, '../../hs-cli/bin/hs.js'), 'ide', action, root, file, line, column], { encoding: 'utf8' });
+  const humanFile = 'human/Main.hs';
+  const counterpart = ide('counterpart', humanFile, '1', '9');
+  assert.equal(counterpart.status, 0, counterpart.stderr);
+  assert.match(JSON.parse(counterpart.stdout)[0].uri, /\/src\/Main\.java$/);
+  const line = ide('steps', humanFile, '2');
+  assert.equal(line.status, 0, line.stderr);
+  const { steps, entries } = JSON.parse(line.stdout);
+  assert.deepEqual(steps.map((step) => step.id), ['call-normalize', 'check-value', 'adjust-value']);
+  assert.equal(steps[1].locations[0].native[0].startLine, 10);
+  assert.deepEqual(entries, []);
+  assert.equal(JSON.parse(ide('steps', humanFile, '1').stdout).entries[0].id, 'Main.target/1');
+  assert.equal(ide('steps', humanFile, '-1').status, 64);
+  assert.equal(ide('counterpart', '../outside.hs', '1').status, 2);
+  assert.equal(ide('steps', 'src/Main.java', '2').status, 6);
+  fs.mkdirSync(path.join(root, 'nested'));
+  fs.writeFileSync(path.join(root, 'nested/human.manage'), '');
+  fs.writeFileSync(path.join(root, 'nested/X.hs'), '');
+  assert.equal(ide('counterpart', 'nested/X.hs', '0').status, 5);
+  fs.appendFileSync(path.join(root, 'src/Main.java'), '\n// Changed after the source map was accepted.\n');
+  const stale = ide('steps', humanFile, '2');
+  assert.equal(stale.status, 3, stale.stderr);
+  assert.match(stale.stderr, /MAP002/);
+  assert.deepEqual(fs.readdirSync(build), []);
+});
+
 test('offline Rust debug build accepts an empty dependency table and requires a lockfile', (t) => {
   const { root, run } = fixture(t, 'rust');
   fs.appendFileSync(path.join(root, 'Cargo.toml'), '\n[dependencies]\n# Empty\n');

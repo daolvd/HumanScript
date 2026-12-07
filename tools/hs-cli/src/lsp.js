@@ -724,4 +724,4 @@ function serve(input = process.stdin, output = process.stdout) {
   return server;
 }
 
-module.exports = { serve, Server, offsetAt, posAt, wordAt };
+module.exports = { serve, Server, offsetAt, posAt, wordAt, projectRootFor };

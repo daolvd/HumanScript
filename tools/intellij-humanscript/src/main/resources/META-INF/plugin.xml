@@ -1,0 +1,22 @@
+<idea-plugin>
+    <id>dev.humanscript.idea</id>
+    <name>HumanScript Kit</name>
+    <vendor>HumanScript</vendor>
+    <description>HumanScript language service, sync settings, counterpart navigation, and an accepted Steps view.</description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.java</depends>
+    <depends>com.intellij.modules.lsp</depends>
+    <depends>com.intellij.modules.ultimate</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <platform.lsp.serverSupportProvider implementation="dev.humanscript.idea.HumanLsp"/>
+    </extensions>
+
+    <actions>
+        <group id="HumanScript.Actions" class="dev.humanscript.idea.HumanActions" text="HumanScript" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </group>
+    </actions>
+</idea-plugin>
