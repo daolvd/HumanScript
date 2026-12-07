@@ -20,7 +20,7 @@ export KIT_ROOT="$KIT" PY_BIN JAVAC_BIN JAVA_BIN RESULTS_FILE="$WORK/results.txt
 set +e
 code --new-window --wait --disable-workspace-trust \
   --extensions-dir="$WORK/ext" --user-data-dir="$WORK/ud" \
-  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$HERE/host-test.js" "$KIT"
+  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$HERE/host-test.js" "${HOST_WORKSPACE:-$KIT}"
 status=$?
 set -e
 

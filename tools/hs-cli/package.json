@@ -1,0 +1,20 @@
+{
+  "name": "humanscript-hs-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HumanScript command-line bootstrap. Implements only `hs init` (spec/11-cli-and-api.md). No compiler, AI or network.",
+  "license": "UNLICENSED",
+  "bin": {
+    "hs": "bin/hs.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/init.test.js test/sync.test.js test/lsp.test.js test/run.test.js test/context.test.js"
+  }
+}

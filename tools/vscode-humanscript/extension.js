@@ -1,26 +1,108 @@
 'use strict';
 
-// HumanScript Kit Tools: thin VS Code client for scripts that already exist in the kit.
-// No AI calls, no network, no shell: every external process runs with an argument array.
+// HumanScript Kit Tools (VS Code client).
+// - Starts the hs language server (`hs lsp`, over stdio) for human/*.hs and src/**/*.java.
+// - Commands: Validate Kit and Build and Run Golden Fixture (no AI, no network, arguments as arrays).
 
 const vscode = require('vscode');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const cp = require('child_process');
+const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 
 let output;
+let client;
+let clientStarted = Promise.resolve();
 
 function activate(context) {
   output = vscode.window.createOutputChannel('HumanScript');
   context.subscriptions.push(
     output,
     vscode.commands.registerCommand('humanscript.validateKit', validateKit),
-    vscode.commands.registerCommand('humanscript.buildFixture', buildFixture)
+    vscode.commands.registerCommand('humanscript.buildFixture', buildFixture),
+    vscode.commands.registerCommand('humanscript.restartServer', restartServer),
+    vscode.commands.registerCommand('humanscript.goToCounterpart', goToCounterpart),
   );
+  startServer(context);
 }
 
-function deactivate() {}
+async function deactivate() {
+  if (client) await client.stop();
+}
+
+function setting(name, fallback) {
+  return vscode.workspace.getConfiguration('humanscript').get(name, fallback);
+}
+
+function startServer(context) {
+  const serverOptions = {
+    command: resolveServerCommand(setting('server.command', 'hs')),
+    args: setting('server.args', ['lsp']),
+    transport: TransportKind.stdio,
+  };
+  const clientOptions = {
+    // Select by path as well as by language: a human/*.hs file gets the server even when the
+    // workspace has no files.associations entry (for example when a project folder is opened alone).
+    documentSelector: [
+      { language: 'humanscript' },
+      { scheme: 'file', pattern: '**/human/**/*.hs' },
+      { scheme: 'file', pattern: '**/src/**/*.java' },
+    ],
+    synchronize: {
+      fileEvents: vscode.workspace.createFileSystemWatcher('**/{human.manage,human/**/*.hs,src/**/*.java}'),
+    },
+    outputChannel: output,
+  };
+  client = new LanguageClient('humanscript', 'HumanScript', serverOptions, clientOptions);
+  clientStarted = client.start().catch((e) => {
+    vscode.window.showErrorMessage(
+      `HumanScript: could not start the language server (${serverOptions.command} ${serverOptions.args.join(' ')}). ` +
+      'Install the hs CLI (tools/install.sh) or set humanscript.server.command. Details in the HumanScript output.',
+    );
+    output.appendLine(`language server failed to start: ${e && e.message ? e.message : e}`);
+  });
+  context.subscriptions.push({ dispose: () => client && client.stop() });
+}
+
+// VS Code started from the Dock may not inherit the shell PATH, so `hs` can be missing even when the
+// terminal finds it. Try the configured command, then the usual install locations.
+function resolveServerCommand(configured) {
+  const candidates = [configured, '/opt/homebrew/bin/hs', '/usr/local/bin/hs', path.join(os.homedir(), '.npm-global', 'bin', 'hs')];
+  for (const cmd of [...new Set(candidates)]) {
+    if (cmd !== configured && !fs.existsSync(cmd)) continue;
+    const probe = cp.spawnSync(cmd, ['help'], { encoding: 'utf8', timeout: 10000 });
+    if (!probe.error && probe.status === 0) return cmd;
+  }
+  return configured;
+}
+
+// Option+F12: open the matching file on the other side (HumanScript <-> native). Cmd+click and F12 stay on the same side.
+async function goToCounterpart() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || !client) return;
+  await clientStarted;
+  const pos = editor.selection.active;
+  const locs = await client.sendRequest('hs/goToCounterpart', {
+    textDocument: { uri: editor.document.uri.toString() },
+    position: { line: pos.line, character: pos.character },
+  });
+  if (!locs || locs.length === 0) {
+    vscode.window.showInformationMessage('HumanScript: no counterpart found for this symbol.');
+    return;
+  }
+  const loc = locs[0];
+  const doc = await vscode.workspace.openTextDocument(vscode.Uri.parse(loc.uri));
+  const shown = await vscode.window.showTextDocument(doc);
+  const start = new vscode.Position(loc.range.start.line, loc.range.start.character);
+  shown.selection = new vscode.Selection(start, start);
+  shown.revealRange(new vscode.Range(start, start), vscode.TextEditorRevealType.InCenter);
+}
+
+async function restartServer() {
+  if (client) await client.restart();
+  vscode.window.showInformationMessage('HumanScript: language server restarted.');
+}
 
 // The kit root is a workspace folder containing AGENTS.md and tools/validate_kit.py.
 function findKitRoot() {
@@ -31,10 +113,6 @@ function findKitRoot() {
     }
   }
   return undefined;
-}
-
-function setting(name, fallback) {
-  return vscode.workspace.getConfiguration('humanscript').get(name, fallback);
 }
 
 // Runs a program with an argument array (no shell). Resolves with the exit code and captured output.

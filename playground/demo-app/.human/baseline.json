@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "module": "app",
+  "H": {
+    "Calculator.add/2": {
+      "file": "human/Calculator.hs",
+      "hash": "aa984f97e8ca83e86d474a932ac9a7c10b2bafd0cdb3931b33791ea5dd8468a2"
+    },
+    "Calculator.multiply/2": {
+      "file": "human/Calculator.hs",
+      "hash": "7c2fd266c6498c61bc04c6a1869965d0acb1cad5a5c6217cf1dbb927bb7df478"
+    },
+    "Calculator.average/1": {
+      "file": "human/Calculator.hs",
+      "hash": "706ff489db1d505cbeea6cc0a837c16b6ce4ffc22b5beb0f852a2ece6ff375b7"
+    },
+    "Greeter.#prefix": {
+      "file": "human/Greeter.hs",
+      "hash": "8e7d66db61289836917522ae855383532f1572697247b29f8ec7b632e6937f00"
+    },
+    "Greeter.greet/1": {
+      "file": "human/Greeter.hs",
+      "hash": "fe7c801c872728d73e1c92df72ecbaf34ec7c2b77027ee41cd4d23062e5a85ba"
+    },
+    "Main.main/1": {
+      "file": "human/Main.hs",
+      "hash": "c755d98816b1b316c5fcf2a766f3eecb1d4fad4cabe5e0f957cf46a69828ba08"
+    }
+  },
+  "N": {
+    "Calculator.add/2": {
+      "file": "src/Calculator.java",
+      "hash": "12c8969e86008de13c00564a10b615003271ec3f2e376fee8d0f00f2afe90a25"
+    },
+    "Calculator.multiply/2": {
+      "file": "src/Calculator.java",
+      "hash": "7f8cd0518a6e03b7ba90eb101054d80bdf5ff43e305bd8a03ce6ba7b6fab661c"
+    },
+    "Calculator.average/1": {
+      "file": "src/Calculator.java",
+      "hash": "89bfcb0097f9caff3a4aaa9a6e58849e40c45b52029be01f6a3466a34f138b21"
+    },
+    "Greeter.#prefix": {
+      "file": "src/Greeter.java",
+      "hash": "8e7d66db61289836917522ae855383532f1572697247b29f8ec7b632e6937f00"
+    },
+    "Greeter.greet/1": {
+      "file": "src/Greeter.java",
+      "hash": "b9ee6990541a89913c4ce0446f0ff8a6e824f08e58ca53d8aaad498ce32d6514"
+    },
+    "Main.main/1": {
+      "file": "src/Main.java",
+      "hash": "a106a54b100ad5c2f2ce0646fabab736ca62c6ad4f3210d0710e5481e6ca0e48"
+    }
+  }
+}

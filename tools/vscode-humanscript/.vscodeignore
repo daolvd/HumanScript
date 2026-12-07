@@ -1,5 +1,6 @@
 **/*.md
 !README.md
 dist/**
-node_modules/**
+test/**
+.vscode-test/**
 .vscodeignore

@@ -1,7 +1,7 @@
 {
   "name": "humanscript-kit-tools",
   "displayName": "HumanScript Kit Tools",
-  "description": "HumanScript syntax highlighting and kit commands. Pre-LSP scaffold: no diagnostics, completion, debugging or four-view UI yet.",
+  "description": "HumanScript: syntax, language server (go-to-definition, completion, hover, diagnostics, create class) and kit commands.",
   "version": "0.1.0",
   "publisher": "local",
   "private": true,
@@ -22,7 +22,10 @@
           "HumanScript",
           "humanscript"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "filenamePatterns": [
+          "**/human/**/*.hs"
+        ]
       }
     ],
     "grammars": [
@@ -40,6 +43,10 @@
       {
         "command": "humanscript.buildFixture",
         "title": "HumanScript: Build and Run Golden Fixture"
+      },
+      {
+        "command": "humanscript.goToCounterpart",
+        "title": "HumanScript: Go to Counterpart (native <-> human)"
       }
     ],
     "configuration": {
@@ -59,8 +66,44 @@
           "type": "string",
           "default": "java",
           "description": "java executable used to run the golden fixture."
+        },
+        "humanscript.server.command": {
+          "type": "string",
+          "default": "hs",
+          "description": "Command that starts the HumanScript language server (runs `<command> lsp`). Use an absolute path if `hs` is not on the VS Code PATH."
+        },
+        "humanscript.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "lsp"
+          ],
+          "description": "Arguments that start the language server over stdio."
         }
       }
+    },
+    "keybindings": [
+      {
+        "command": "humanscript.goToCounterpart",
+        "key": "alt+f12",
+        "mac": "alt+f12",
+        "when": "editorTextFocus && (editorLangId == humanscript || resourceExtname == .java)"
+      }
+    ],
+    "configurationDefaults": {
+      "[humanscript]": {
+        "editor.semanticHighlighting.enabled": true
+      }
     }
-  }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "activationEvents": [
+    "onLanguage:humanscript",
+    "workspaceContains:**/human.manage",
+    "workspaceContains:**/human/**/*.hs"
+  ]
 }

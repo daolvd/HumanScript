@@ -11,6 +11,32 @@ HumanScript là lớp source song song với native source, giúp con người h
 5. Dùng skill tương ứng trong `skills/` cho AI agent. Các skill là hướng dẫn có thể dùng ngay bằng cách nạp file SKILL.md; CLI/plugin được mô tả là mục tiêu triển khai, chưa tồn tại.
 6. Chạy `python3 tools/validate_kit.py` để kiểm tra cấu trúc, JSON schemas và fixture mapping (cần PyYAML và jsonschema). Xem `VALIDATION.md` để biết kết quả thực tế.
 
+## CLI (`hs`): init và sync
+Node.js, không phụ thuộc bên ngoài. Đã triển khai: `hs init`, `hs sync`, `hs run` và `hs lsp` (language server cho VS Code). Các lệnh khác trong `spec/11-cli-and-api.md` chưa tồn tại. Trong Claude Code, skill `/hs` gọi các lệnh này: `/hs sync a>b`, `/hs run human/Main.hs`.
+
+```
+tools/install.sh                 # npm link: cài lệnh `hs` (Node 18+)
+cd my-project
+hs init                          # tạo human.manage, human.rules và human/ (skeleton từ src/ nếu có)
+hs sync both                     # xem thay đổi so với baseline (chỉ preview, không ghi)
+hs sync a2b --provider claude    # human -> native: xem plan, rồi:
+hs sync a2b --apply --plan <id> --provider claude
+hs sync b2a ...                  # native -> human (cùng cách dùng)
+tools/install.sh --uninstall
+```
+
+- **a** = HumanScript (`human/`), **b** = native (`src/`). `a2b` = a→b, `b2a` = b→a, `both` = a↔b. Trong shell hãy đặt `'a>b'` trong dấu nháy, hoặc dùng `a2b`/`b2a`.
+- `hs init` khi đã có `src/*.java`: tạo `human/` cùng cấu trúc, chỉ có chữ ký; thân hàm thành dòng văn xuôi `CHƯA XÁC NHẬN: ...` (chưa được duyệt). Constructor và phần không hỗ trợ được ghi là `native-only`, không bị bỏ.
+- Mỗi thay đổi được so với **baseline đã chấp nhận** (`.human/baseline.json`). Cả hai phía cùng đổi một member là **conflict**, dừng lại, không có last-write-wins.
+- Preview không ghi gì và không gọi agent. Apply cần đúng **plan id** vừa xem, kiểm tra hash từng file (CAS), build native (`javac`) và chạy `main` trên bản stage trước khi ghi. Build lỗi thì file không đổi (exit 4).
+- Xóa member cần `--allow-delete`.
+- Agent (`--provider claude|codex|agy`) chỉ nhận **một member** cần dịch (text), chạy trong thư mục tạm, tắt tool, không thấy repo. Agent chỉ trả JSON; CLI kiểm tra và tự ghi.
+- Mã thoát: 0 thành công/không đổi, 2 output không hợp lệ hoặc lỗi parse, 3 conflict/stale/plan không khớp, 4 build hoặc test native lỗi, 5 bị chặn, 6 không hỗ trợ, 7 lỗi agent/I-O, 64 dùng sai CLI.
+- Giới hạn hiện tại: một module Java, build `javac`, overload cùng số tham số là lỗi (SEM002), chưa tạo file/class mới phía bên kia, chưa đổi tên (rename).
+- Nên thêm vào `.gitignore` của project: `.human/journal/` và `.human/stage/` (cục bộ). `.human/baseline.json` và `.human/maps.json` nên được commit.
+
+Chạy test: `cd tools/hs-cli && npm test` (41 test, gồm LSP và `hs run`) (đặt `PYTHON=<python có PyYAML và jsonschema>` để kiểm tra manifest theo schema).
+
 ## Tài liệu
 | File | Nội dung |
 |---|---|

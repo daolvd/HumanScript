@@ -1,0 +1,26 @@
+{
+  "Calculator.add/2": {
+    "human": "human/Calculator.hs",
+    "native": "src/Calculator.java"
+  },
+  "Calculator.multiply/2": {
+    "human": "human/Calculator.hs",
+    "native": "src/Calculator.java"
+  },
+  "Calculator.average/1": {
+    "human": "human/Calculator.hs",
+    "native": "src/Calculator.java"
+  },
+  "Greeter.#prefix": {
+    "human": "human/Greeter.hs",
+    "native": "src/Greeter.java"
+  },
+  "Greeter.greet/1": {
+    "human": "human/Greeter.hs",
+    "native": "src/Greeter.java"
+  },
+  "Main.main/1": {
+    "human": "human/Main.hs",
+    "native": "src/Main.java"
+  }
+}
