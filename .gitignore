@@ -7,3 +7,6 @@ node_modules/
 
 # Java build output from the golden fixture (built into a temp dir, never committed)
 *.class
+
+# Local Claude Code config (skill symlinks are machine-specific)
+.claude/

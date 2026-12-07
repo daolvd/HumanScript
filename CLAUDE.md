@@ -41,7 +41,7 @@ Proposed first implementation: Java 21 + Maven, SQLite, JavaParser/Symbol Solver
 HumanScript parser, AI compiler, reverse/sync engine, native package resolver, LSP, DAP/JDI integration, plugin builds, and Spring Boot/Rust/Go/Godot backends. The fixture map is intentionally not bound to a real debug build.
 
 ## Tooling in this repo
-- Agent skills: `skills/hs-*` is the single source. `.claude/skills/hs-*` are symlinks to it, so Claude Code loads them as project skills. Edit skills under `skills/` only.
+- Agent skills: `skills/hs-*` is the single source. `.claude/` is git-ignored and holds local-only symlinks to `skills/hs-*`, so Claude Code can load them as project skills on this machine. Edit skills under `skills/` only.
 - VS Code: `tools/vscode-humanscript/` is a pre-LSP scaffold (syntax highlighting + "Validate Kit" and "Build and Run Golden Fixture" commands). It is not the T10 plugin. Launch via `.vscode/launch.json` (F5). `.vscode/settings.json` maps `human/**/*.hs` to `humanscript` (opt-in, so Haskell `.hs` files are unaffected).
 - Extension checks: `tools/vscode-humanscript/test/run-host-test.sh` (real VS Code host, throwaway profile). Local package: `tools/vscode-humanscript/dist/humanscript-kit-tools-0.1.0.vsix`. Rebuild it after changing the extension.
 - Do not describe the VS Code extension as diagnostics-, LSP-, or debugger-capable until T09/T11 are implemented.
