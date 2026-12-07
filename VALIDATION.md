@@ -120,4 +120,18 @@ The CLI and VS Code checkpoint was committed as `482eb21` before the IntelliJ wo
 | `hs ide counterpart` and `hs ide steps` on the documented Java fixture | Exit 0, correct native counterpart and the three mapped Steps. A source edit in the scratch fixture produced `MAP002`, exit 3. |
 | CLI tests, debug protocol tests, VS Code host tests and kit validator after sharing the CLI projection | Exit 0 for all commands. 113 CLI tests, 10 debug protocol and policy tests, 12 real debug sessions, editor host test and kit validator passed. |
 
-The five IntelliJ workflow implementations are pending a real provider sync. The generated native bodies in the checkout are stubs. The mock candidate was exercised in scratch only. The ZIP from this check contains the scaffolding. IntelliJ plugin compatibility verification, interactive host acceptance and the native Java breakpoint in that host remain unverified. In this draft IntelliJ displays stack and live values through its Java debugger, and the Steps chooser displays static map data. See [IntelliJ setup and host acceptance](tools/intellij-humanscript/README.md).
+The five IntelliJ workflow implementations are pending the user's provider sync. The checkout contains the HumanScript source and the native method stubs. The ZIP from this check contains the scaffolding. See [IntelliJ setup and host acceptance](tools/intellij-humanscript/README.md).
+
+The IntelliJ plugin was initially skipped in free mode because its main descriptor required Ultimate. The follow-up makes the LSP registration optional in `plugin.xml` and `dev.humanscript.idea-withLsp.xml`. The SDK bindings and the five HumanScript methods are identical to the draft commit.
+
+| Follow-up validation | Result |
+| --- | --- |
+| `gradle --offline --no-daemon buildPlugin verifyPluginStructure compileTestJava` in the checkout | Exit 0 with the updated descriptors. |
+| `gradle --offline --no-daemon test buildPlugin verifyPluginStructure prepareSandbox` in the mock-synced copy | Exit 0. `HumanWorkflow smoke tests passed`. |
+| IntelliJ IDEA 2025.3.2 isolated sandbox in free mode | The IDE log reported `Loaded custom plugins: HumanScript Kit (0.1.0)`. The HumanScript actions appeared in Tools. |
+| IntelliJ native Java debugger on the mapped fixture, with breakpoints placed directly in Java | Success stopped at `src/Main.java:3` on `human-worker` with `value = 37`, then exited 0. Failure stopped at `src/Main.java:3` with `value = -1`, then at `normalize:10`, the source line for `check-value`. The console reported `IllegalArgumentException`, with frames at lines 10, 3 and 14, and exit 1. |
+| `hs ide counterpart` and `hs ide steps` on the same sandbox fixture | Exit 0 after restoring the accepted source. The counterpart pointed to line 2. The three Step links pointed to lines 3, 10 and 4. A changed native source was refused with `MAP002`, exit 3. |
+| `npm --prefix tools/hs-cli test` with `PYTHON` and `HS_GODOT_BIN` set, `node --test tools/vscode-humanscript/test/debug.test.js`, VS Code editor host and kit validator | All exited 0. 114 CLI tests, 10 debug protocol tests, editor host assertions and kit validator passed. |
+| `bash tools/vscode-humanscript/test/run-debug-host-test.sh` | All 12 runtime cases passed on both runs. The first runner exited 1 during scratch cleanup while the Java language server was still writing. The retry exited 0. |
+
+End-to-end activation of the IntelliJ menu actions, the Ultimate LSP module and full binary compatibility verification remain unverified. IntelliJ runtime values and stack are displayed in the native debugger. The Steps chooser shows static map data and source links. The follow-up introduces no new helpers.

@@ -4,7 +4,7 @@ The five workflow methods for counterpart navigation, Steps, mapped Java breakpo
 
 ## Sync and build
 
-Use JDK 21, Gradle 9, Node.js and the IntelliJ IDEA 2025.3.2 build with Java and JetBrains LSP support. Start at the kit root. Use the CLI from this checkout so the plugin gets the matching LSP and source-map commands.
+Use JDK 21, Gradle 9, Node.js and IntelliJ IDEA 2025.3.2. Build against the full IntelliJ distribution for its Java and JetBrains LSP APIs. The packaged plugin loads its actions in free mode with Java enabled. IntelliJ's Ultimate and LSP modules enable the optional language service. Start at the kit root and use the CLI from this checkout so the plugin gets the matching LSP and source-map commands.
 
 ```sh
 export HS_EXECUTABLE="$PWD/tools/hs-cli/bin/hs.js"
@@ -14,7 +14,7 @@ cd tools/intellij-humanscript
 "$HS_EXECUTABLE" sync a2b
 ```
 
-`INTELLIJ_IDEA_PATH` selects an installed SDK. Gradle downloads the pinned SDK when the variable is unset. On macOS adjust the path for a Toolbox installation. Put `gradle` and `node` on PATH before applying the plan because the CLI runs the staged Gradle test. The preview should show five renders, all in `HumanWorkflow`. Use the plan ID printed by the current preview.
+`INTELLIJ_IDEA_PATH` selects an installed SDK. Gradle downloads the pinned SDK when the variable is unset. On macOS adjust the path for a Toolbox installation. Check that `gradle --version` and `node --version` work in this shell. If you use Gradle from an existing wrapper cache, add that distribution's `bin` directory to PATH. On a fresh setup, run `gradle compileTestJava` to populate the dependency cache first. The CLI runs the staged Gradle test offline. The preview should show five renders, all in `HumanWorkflow`. Use the plan ID printed by the current preview.
 
 ```sh
 PLAN_ID='<plan ID from the preview>'
@@ -46,4 +46,4 @@ printf '%s\n' "$FIXTURE"
 5. Use **Show Auto Sync Setting**, **Turn Auto Sync On**, **Turn Auto Sync Off** and **Recommend Sync**. The setting lives in `human.manage`. Authorize any provider-driven automatic sync separately in the agent CLI.
 6. Save a comment change in one mapped source file and retry **Show Steps at Caret**. The plugin should show the stale-map diagnostic `MAP002`. Discard that scratch edit to restore the map.
 
-This draft uses IntelliJ's native debugger for the stack and values. The Steps chooser shows static mapping information and source links. Live values and failure badges inside IntelliJ's Steps chooser still need runtime integration. IntelliJ host acceptance is pending.
+In the IntelliJ 2025.3.2 sandbox, the plugin loaded and the HumanScript menu appeared with a mock-synced workflow. The native Java debugger stopped on the mapped lines when breakpoints were placed directly in Java. The full action path through the menu still needs host acceptance after the provider sync. The Steps chooser shows static mapping information and source links. Live values and failure badges inside IntelliJ's Steps chooser still need runtime integration.
