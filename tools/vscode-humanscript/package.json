@@ -1,0 +1,66 @@
+{
+  "name": "humanscript-kit-tools",
+  "displayName": "HumanScript Kit Tools",
+  "description": "HumanScript syntax highlighting and kit commands. Pre-LSP scaffold: no diagnostics, completion, debugging or four-view UI yet.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "humanscript",
+        "aliases": [
+          "HumanScript",
+          "humanscript"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "humanscript",
+        "scopeName": "source.humanscript",
+        "path": "./syntaxes/humanscript.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "humanscript.validateKit",
+        "title": "HumanScript: Validate Kit"
+      },
+      {
+        "command": "humanscript.buildFixture",
+        "title": "HumanScript: Build and Run Golden Fixture"
+      }
+    ],
+    "configuration": {
+      "title": "HumanScript",
+      "properties": {
+        "humanscript.pythonPath": {
+          "type": "string",
+          "default": "python3",
+          "description": "Python interpreter for tools/validate_kit.py. Needs PyYAML and jsonschema installed."
+        },
+        "humanscript.javacPath": {
+          "type": "string",
+          "default": "javac",
+          "description": "javac executable (JDK 21 recommended)."
+        },
+        "humanscript.javaPath": {
+          "type": "string",
+          "default": "java",
+          "description": "java executable used to run the golden fixture."
+        }
+      }
+    }
+  }
+}

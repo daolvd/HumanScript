@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent-result.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "0.3"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "ambiguous",
+        "unsupported"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "diagnostic.schema.json"
+      }
+    },
+    "steps": {
+      "anyOf": [
+        {
+          "$ref": "steps.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ir": {
+      "anyOf": [
+        {
+          "$ref": "ir.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "helperProposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "parentFunctionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statementId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stepIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "parentFunctionId",
+          "statementId",
+          "stepIds",
+          "signature",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "baseRevision",
+    "status",
+    "diagnostics",
+    "steps",
+    "ir",
+    "helperProposals"
+  ],
+  "additionalProperties": false
+}

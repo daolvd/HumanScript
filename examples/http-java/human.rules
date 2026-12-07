@@ -1,0 +1,9 @@
+ambiguity: error
+prefer_existing_symbols: true
+new_dependencies: review
+public_api_change: review
+schema_change: review
+native_behavior_change: review
+mapping_required: true
+helper_notifications: required
+network: deny

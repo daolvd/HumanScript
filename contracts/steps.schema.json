@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "steps.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "0.3"
+    },
+    "functionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statementId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "callTarget": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "provenance": {
+            "$ref": "span.schema.json"
+          }
+        },
+        "required": [
+          "id",
+          "statementId",
+          "order",
+          "description",
+          "operation",
+          "inputs",
+          "outputs",
+          "effects",
+          "callTarget",
+          "onError",
+          "next",
+          "provenance"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "functionId",
+    "steps"
+  ],
+  "additionalProperties": false
+}

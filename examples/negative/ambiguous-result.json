@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "0.3",
+  "requestId": "negative",
+  "baseRevision": "fixture",
+  "status": "ambiguous",
+  "diagnostics": [
+    {
+      "code": "SEM001",
+      "severity": "error",
+      "message": "Thiếu URL chính xác, method và failure contract.",
+      "span": {
+        "path": "human/GoogleService.hs",
+        "startLine": 4,
+        "startColumn": 9,
+        "endLine": 4,
+        "endColumn": 34
+      },
+      "related": [],
+      "actions": [
+        "Chọn HttpService.get hoặc mô tả contract."
+      ]
+    }
+  ],
+  "steps": null,
+  "ir": null,
+  "helperProposals": []
+}

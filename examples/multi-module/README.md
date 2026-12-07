@@ -1,0 +1,1 @@
+Configuration example only. SpringBoot and other aliases must be resolved to actual compatible package coordinates and reviewed before native manifests are emitted. No Spring dependency is installed or built; Godot and Rust adapters are future work.

@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ir.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "0.3"
+    },
+    "functionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "returnType": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "locals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "stepId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "op": {
+                  "enum": [
+                    "const",
+                    "move",
+                    "call",
+                    "binary",
+                    "unary",
+                    "load_field",
+                    "store_field",
+                    "new",
+                    "collection"
+                  ]
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "result": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "symbol": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "stepId",
+                "op",
+                "args",
+                "result",
+                "type",
+                "symbol"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "terminator": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": [
+                  "return",
+                  "jump",
+                  "branch",
+                  "throw"
+                ]
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "stepId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "op",
+              "args",
+              "targets",
+              "stepId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "instructions",
+          "terminator"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "functionId",
+    "returnType",
+    "parameters",
+    "locals",
+    "entry",
+    "blocks"
+  ],
+  "additionalProperties": false
+}

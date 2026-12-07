@@ -1,0 +1,86 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "HumanScript",
+  "scopeName": "source.humanscript",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#return" },
+    { "include": "#classDecl" },
+    { "include": "#calls" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.documentation.humanscript",
+          "begin": "/\\*\\*",
+          "end": "\\*/"
+        },
+        {
+          "name": "comment.block.humanscript",
+          "begin": "/\\*",
+          "end": "\\*/"
+        },
+        {
+          "name": "comment.line.double-slash.humanscript",
+          "match": "(?<!:)//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.humanscript",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.humanscript",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.humanscript",
+      "match": "\\b\\d+(\\.\\d+)?[fFdDlL]?\\b"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.humanscript",
+          "match": "\\b(if|else|while|for|throws|intent)\\b"
+        },
+        {
+          "name": "keyword.other.humanscript",
+          "match": "\\b(import|class|main|let|const|public|private|static)\\b"
+        }
+      ]
+    },
+    "types": {
+      "name": "storage.type.humanscript",
+      "match": "\\b(int|long|float|double|boolean|String|void|Optional|List|Map)\\b"
+    },
+    "constants": {
+      "name": "constant.language.humanscript",
+      "match": "\\b(true|false|null)\\b"
+    },
+    "return": {
+      "name": "keyword.control.return.humanscript",
+      "match": "->"
+    },
+    "classDecl": {
+      "match": "\\b(class)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "keyword.other.humanscript" },
+        "2": { "name": "entity.name.type.class.humanscript" }
+      }
+    },
+    "calls": {
+      "name": "entity.name.function.humanscript",
+      "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()"
+    }
+  }
+}

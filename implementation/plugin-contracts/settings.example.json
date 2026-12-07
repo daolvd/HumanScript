@@ -1,0 +1,3 @@
+{
+  "files.associations": {"**/human/**/*.hs": "humanscript", "human.manage": "yaml", "human.rules": "yaml"}
+}

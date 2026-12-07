@@ -1,0 +1,47 @@
+project: MeowFarm
+semantic_language: [vi, en]
+modules:
+  backend:
+    language: Java
+    version: 21
+    build: Maven
+    human: backend/human
+    src: backend/src
+    main: Main
+    sync: BIDIRECTIONAL
+    lib:
+      SpringBoot:
+        purpose: REST API và dependency injection
+      SpringDataJPA: {}
+      MySQL:
+        purpose: Database chính
+      Redis:
+        purpose: Cache
+      RabbitMQ: {}
+      JUnit:
+        scope: test
+    config:
+      port: 8080
+      database_password: env:DB_PASSWORD
+    deploy:
+      container: Docker
+  game:
+    language: GDScript
+    build: Godot
+    human: game/human
+    src: game/src
+    main: Main
+    sync: FORWARD
+    lib:
+      Godot: {}
+  engine:
+    language: Rust
+    build: Cargo
+    human: engine/human
+    src: engine/src
+    sync: FORWARD
+    lib: {}
+policies:
+  ambiguity: error
+  new_dependencies: review
+  generated_helper_notifications: required

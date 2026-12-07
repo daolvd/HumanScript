@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diagnostic.schema.json",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "enum": [
+        "error",
+        "warning",
+        "info"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "span": {
+      "$ref": "span.schema.json"
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "$ref": "span.schema.json"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "code",
+    "severity",
+    "message",
+    "span",
+    "related",
+    "actions"
+  ],
+  "additionalProperties": false
+}

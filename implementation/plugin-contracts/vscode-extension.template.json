@@ -1,0 +1,49 @@
+{
+  "name": "humanscript",
+  "displayName": "HumanScript (template)",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:humanscript"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "humanscript",
+        "aliases": [
+          "HumanScript"
+        ],
+        "extensions": [
+          ".human"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "humanscript.compilePreview",
+        "title": "Human: Compile Preview"
+      },
+      {
+        "command": "humanscript.openViews",
+        "title": "Human: Open Four Views"
+      },
+      {
+        "command": "humanscript.syncPreview",
+        "title": "Human: Sync Preview"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "humanscript",
+        "label": "HumanScript",
+        "languages": [
+          "humanscript"
+        ]
+      }
+    ]
+  },
+  "description": "Non-installable template. Add runtime implementation and verify compatible engine version."
+}

@@ -1,0 +1,2 @@
+# Agent Skills
+Each folder is a portable skill package. Load its SKILL.md into a compatible coding agent, or copy the skill directory using that agent's documented installation mechanism. Keep kit root accessible for AGENTS.md, spec/ and contracts/. These are usable workflow instructions, not compiled plugins, provider credentials or preinstalled tools. Begin with hs-convert for HS→native; hs-adopt for native→HS.

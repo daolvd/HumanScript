@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "0.3",
+  "functionId": "google.connect",
+  "returnType": "String",
+  "parameters": [],
+  "locals": [
+    {
+      "name": "url",
+      "type": "String"
+    },
+    {
+      "name": "body",
+      "type": "String"
+    }
+  ],
+  "entry": "b0",
+  "blocks": [
+    {
+      "id": "b0",
+      "instructions": [
+        {
+          "id": "i1",
+          "stepId": "step-http",
+          "op": "const",
+          "args": [
+            "https://google.com"
+          ],
+          "result": "url",
+          "type": "String",
+          "symbol": null
+        },
+        {
+          "id": "i2",
+          "stepId": "step-http",
+          "op": "call",
+          "args": [
+            "http",
+            "url"
+          ],
+          "result": "body",
+          "type": "String",
+          "symbol": "http.get"
+        }
+      ],
+      "terminator": {
+        "op": "return",
+        "args": [
+          "body"
+        ],
+        "targets": [],
+        "stepId": "step-http"
+      }
+    }
+  ]
+}

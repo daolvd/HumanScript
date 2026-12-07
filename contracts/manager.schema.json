@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manager.schema.json",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semantic_language": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "modules": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "build": {
+            "type": "string",
+            "minLength": 1
+          },
+          "human": {
+            "type": "string",
+            "minLength": 1
+          },
+          "src": {
+            "type": "string",
+            "minLength": 1
+          },
+          "main": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sync": {
+            "enum": [
+              "FORWARD",
+              "BIDIRECTIONAL"
+            ]
+          },
+          "lib": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "config": {
+            "type": "object"
+          },
+          "deploy": {
+            "type": "object"
+          },
+          "resources": {
+            "type": "object"
+          },
+          "commands": {
+            "type": "object"
+          },
+          "contracts": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "language",
+          "build",
+          "human",
+          "src",
+          "sync"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "policies": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "project",
+    "modules"
+  ],
+  "additionalProperties": false
+}

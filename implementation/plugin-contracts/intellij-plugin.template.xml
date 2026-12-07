@@ -1,0 +1,7 @@
+<idea-plugin>
+  <id>org.humanscript.ide</id>
+  <name>HumanScript (template)</name>
+  <vendor>HumanScript Project</vendor>
+  <description>Placeholder only; implement and register actual language, actions and debugger extensions.</description>
+  <depends>com.intellij.modules.platform</depends>
+</idea-plugin>

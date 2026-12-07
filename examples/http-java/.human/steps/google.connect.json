@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "0.3",
+  "functionId": "google.connect",
+  "steps": [
+    {
+      "id": "step-http",
+      "statementId": "stmt-return",
+      "order": 0,
+      "description": "Gọi HTTP GET bằng service đã cung cấp, trả về body theo contract.",
+      "operation": "call-return",
+      "inputs": [
+        "http",
+        "https://google.com"
+      ],
+      "outputs": [
+        "body"
+      ],
+      "effects": [
+        "http.get.contract"
+      ],
+      "callTarget": "http.get",
+      "onError": "propagate",
+      "next": [],
+      "provenance": {
+        "path": "human/GoogleService.hs",
+        "startLine": 6,
+        "startColumn": 9,
+        "endLine": 6,
+        "endColumn": 42
+      }
+    }
+  ]
+}

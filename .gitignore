@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# Node / editor
+node_modules/
+*.log
+
+# Java build output from the golden fixture (built into a temp dir, never committed)
+*.class
