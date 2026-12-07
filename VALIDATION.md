@@ -41,3 +41,68 @@
 - `npm test`: 58 tests, 57 pass, 1 skip (schema test). New tests: purpose in both forms, comments are not purpose, Java ignores it, skeleton writes placeholders that scan back as purpose. VS Code host test: kit and project workspaces, HOST TEST PASSED. VSIX rebuilt. `validate_kit.py`: PASS.
 - Not done: a diagnostic for a missing purpose, the SEM rule for a second purpose in one body (the scanner keeps the first one), and writing the purpose back into Java as Javadoc.
 - Rust demo `playground/demo-rust` (new; the Java demo `playground/demo-app` is unchanged): `cargo run` prints `DEMO PASS`, exit 0; `cargo test`: 2 passed, 0 failed. `hs sync both` and `hs run` on it refuse with `unsupported module language 'Rust': only Java is supported`, exit 6. The Rust backend is not implemented in `hs` (spec target, later), so sync and run are not verified for Rust.
+- Multi-language native side (Java, JavaScript, TypeScript, Python, Rust). Go, C and C++ were dropped at the user's request. The scanner is one brace engine (`tools/hs-cli/src/langs/brace.js`) plus a Python line scanner (`src/langs/python.js`), and one adapter per language (`src/langs/adapters.js`) that says how to scan, wrap a candidate, create a class file, build and run.
+- `npm test` (tools/hs-cli): 72 tests, 71 pass, 1 skip (schema test, needs PYTHON). New file `test/langs.test.js` (14 tests): scanning per language, skeleton per language, Python a2b with a real run, Python broken candidate rejected by the build with nothing written, JavaScript new class file a2b, TypeScript a2b, Rust a2b with `&self` and a real `cargo run`, Rust new file refused with the module-declaration reason.
+- End-to-end with the `mock` provider (no agent calls) in temp projects: JavaScript (init, run, a2b, b2a new file, a2b new file); Python (init, run, b2a, a2b, both-directions apply, build rejects an indentation error and nothing is written); TypeScript (init, run, a2b); Rust (init, run, a2b). `hs run` prints `DEMO PASS` in each.
+- Playground: `playground/demo-js`, `playground/demo-ts`, `playground/demo-py` (created with `hs init`; `hs run` prints `DEMO PASS`). `playground/demo-rust` has hand-written HumanScript and no baseline yet; `hs init` would refuse to overwrite it.
+- Bug found and fixed during the run: re-indentation dedented by the smallest indent of the body, which moved a Python body to the same column as its `def`. The build check rejected the write (nothing changed on disk). Now continuation lines are relative to the first line's indentation. A second fix stops cutting characters from lines that are less indented than the first line.
+- Limits: TypeScript is type-checked only when `tsc` is installed; otherwise Node checks syntax only, and `hs run` says so. Rust needs a `mod` declaration for a new file, so sync refuses it. Python and JS/TS top-level functions belong to a container named after the file.
+- Language server: the index reads all five languages (checked with `buildIndex` on each demo). Non-Java native files are not yet exercised in the VS Code host test (the host test uses the Java fixture). The extension now selects `src/**/*.{java,js,ts,py,rs}`.
+- VSIX rebuilt (312 files). VS Code host test: PASS in the kit workspace and in `playground/demo-app`. `validate_kit.py`: PASS.
+- Pre-existing, not caused by this change: `hs sync both` on `playground/demo-app` reports 6 HumanScript changes waiting for a2b (the committed CLI reports the same). Those members still have the prose placeholders from the earlier conversion.
+- Manifest direction (`sync:` in human.manage): FORWARD allows only a2b; BIDIRECTIONAL allows a2b, b2a and both; an unknown value is refused (exit 2). A direction the manifest does not allow exits 6 and writes nothing. With no direction, `hs sync` uses the manifest's set (a2b for FORWARD, both for BIDIRECTIONAL). `hs run` scans only the allowed directions. Tests: 5 new cases in `test/sync.test.js`. `npm test`: 79 tests, 78 pass, 1 skip (schema test, needs PYTHON). Smoke on a fresh `hs init` project set to FORWARD: `hs sync b2a` exits 6, `hs run` prints the native-edit note and runs `DEMO PASS`.
+- Not implemented: a b2a-only manifest value. spec/04-sync.md and contracts/manager.schema.json define only FORWARD and BIDIRECTIONAL, so this needs a spec and schema decision first.
+- Provider model: `claude -p` on this machine uses `claude-haiku-5-5` by default (read from `--output-format json` modelUsage). New `HS_CLAUDE_MODEL` env var passes `--model` to the claude provider.
+- Real Haiku conversions (no mock): one Vietnamese prose member (`withTax`) on a scratch copy, and three English members (`subtotal`, `withTax`, `formatVnd`) on `playground/demo-invoice`. All four passed the build check and the program run (`DEMO PASS`), and the next `hs sync both` reported no changes. One apply of one member took about 7 s. This is a small sample, not a quality benchmark.
+- New demo `playground/demo-invoice` (JavaScript, English code, prose, context, AGENTS.md and README). The prose placeholders and native-only comment labels that `hs init` writes are still Vietnamese.
+- Smarter sync (all in `tools/hs-cli`): logic hash that ignores comments and `purpose` (edits there become `accept`, no agent call); `a2b` refuses members that still contain `CHƯA XÁC NHẬN` / `UNREVIEWED`; `--prefer human|native` for conflicts; second agent check (verify) after each render, GEN002 on mismatch, `--no-verify` to skip; written members printed after apply; plan-id hint when the id belongs to another mode; renders and checks run in parallel processes (`HS_CONCURRENCY`, default 4); `hs status`; `hs skill update`; `hs doctor` reports an outdated skill copy; `hs init --doc-lang en`; `hs init` keeps an existing `project.context.md`, `AGENTS.md`, `CLAUDE.md` or skill copy (and warns when CLAUDE.md lacks `@AGENTS.md`); Rust new files with an automatic `mod` line; language server SEM001 for both placeholder words.
+- `npm test`: 89 tests, 88 pass, 1 skip (schema test, needs PYTHON).
+- Real Haiku (`claude-haiku-5-5`) checks: verify flagged the earlier translation that dropped "làm tròn đến đồng" (`match: false`, reason named) and accepted the corrected one. `hs run --provider claude` on a copy of demo-invoice with "rounded to the nearest dong" wrote `Math.round(...)`, passed verify, build and run (about 15 s for render plus verify).
+- Demos: demo-app, demo-js, demo-ts and demo-py re-initialized (clean baselines with logic hashes, AGENTS.md, CLAUDE.md, skill; existing project.context.md kept). demo-rust keeps its hand-written prose: `main` renamed to match `src/main.rs`, `Greeter.new` described, baseline accepted from the current files. Every demo: `hs status` in sync, `hs run` prints DEMO PASS.
+
+## Inheritance and native adapters
+
+- `npm --prefix tools/hs-cli test` with `PYTHON` set to a Python environment containing PyYAML and jsonschema and `HS_GODOT_BIN` set to Godot 4.7.2 exited 0. All 92 tests passed. Sync fixtures use the mock provider and run the installed native compilers and programs.
+- Rust fixtures exercise a required trait method, an inherited default, a supertrait, and two trait implementations on the same type. `hs init`, `hs run`, and forward and reverse `hs sync` passed. `cargo test --offline --quiet` passed one native test. A mismatched contract exited 5. An invalid supertrait contract reached Cargo, exited 4, and kept the accepted baseline.
+- GDScript fixtures exercise an abstract base, an override, and an inherited method with headless Godot 4.7.2. `hs run` passed before and after applying a method edit. A candidate with an invalid return type exited 4 and kept the original script and baseline.
+- `bash tools/vscode-humanscript/test/run-host-test.sh` exited 0 in the kit and `playground/demo-app` workspaces. The host uses its own fixtures and checks Java navigation and Rust implementation, inherited definition, hover and completion.
+- `python tools/validate_kit.py` with PyYAML and jsonschema and `git diff --check` both exited 0. All six playgrounds reported in sync and printed `DEMO PASS` using `hs status` and `hs run` from the checkout.
+- C# scanning and standalone SDK build integration were added. C# and .NET execution were deferred. GDScript validation covers scripts; path-based inheritance and scene or resource staging are outside this implementation.
+
+## VS Code native debugger, Steps, and full kit regression
+
+All commands in this section exited 0 on macOS arm64. The extension host ran in a separate profile. Native debug tests used VS Code 1.149, JDK 21, LLDB, Python 3.12 with debugpy, Node with standalone js-debug, and Godot 4.7.2.
+
+| Validation | Result |
+| --- | --- |
+| `PYTHON=<python-with-yaml-and-jsonschema> HS_GODOT_BIN=<godot> npm --prefix tools/hs-cli test` | 113 passed, zero failed or skipped. |
+| `node --test tools/vscode-humanscript/test/debug.test.js` | 9 passed, including ambiguous Step locations, resume clearing runtime observations, and stale snapshots. |
+| `bash tools/vscode-humanscript/test/run-host-test.sh` | Real VS Code host passed Java and Rust navigation, diagnostics/tokens, and JavaScript sync settings and save behavior. |
+| `bash tools/vscode-humanscript/test/run-debug-host-test.sh` | 12 native VS Code sessions passed. |
+| `python tools/validate_kit.py` | 8 schemas, 11 skill headers, fixture source hashes and map references passed. |
+| `hs status` and `hs run --no-sync` on each playground | All six were in sync and printed `DEMO PASS`. TypeScript used syntax validation because `tsc` was absent. |
+| `vsce package`, `unzip -tq`, and `code --install-extension` | 315-file VSIX with debugger and LSP client; installed and listed as `local.humanscript-kit-tools@0.1.0` in a disposable profile. |
+
+The six basic runtime sessions each checked a resolved HumanScript breakpoint, rejection of an unmapped breakpoint, a multi-frame call stack, native local `value = 37`, step, continue, and exit. Java exposed the named worker and seven JVM threads, Rust and Python each exposed two threads. JavaScript and TypeScript each passed two additional sessions for a Node worker and child process. The GDScript session covered the Godot main thread.
+
+At the plain Java exception stop, the call stack included:
+
+```text
+Main.normalize(int)       src/Main.java:10
+Main.target(int)          human/Main.hs:2
+Main.main(String[])       src/Main.java:14
+```
+
+With the reviewed Step map, the same exception appeared on `human/Main.hs:3`. The Steps request returned all three rows and their native links. The initial breakpoint was at the first mapped Step. At the later throw, `exceptionInfo` reported `IllegalArgumentException`, and the top native frame and Steps panel identified `check-value`.
+
+| Step | Runtime observation at throw | Native source |
+| --- | --- | --- |
+| `call-normalize` | Unobserved at this stop | `src/Main.java:3` |
+| `check-value` | Failed; local `value = -1` of type `int` | `src/Main.java:10` |
+| `adjust-value` | Unobserved at this stop | `src/Main.java:4` |
+
+Failure cases include unsynced sources and stale or dangling Step maps (`MAP002`, CLI exit 3), malformed HumanScript (exit 2), Java compile failure (exit 4, baseline unchanged), Rust without a lockfile (exit 5), unresolved native breakpoint relocation, and DAP disconnect, malformed framing and timeout. A synthetic shared-location exception verifies both Steps report ambiguity and the response retains the native exception link. The provider concurrency test uses four local test processes with a limit of two. Two really overlap, an exit 9 returns provider exit 7, and results retain input order.
+
+For a repeat run, set `HS_DEBUG_EXTENSIONS` to a VS Code extensions directory with Language Support for Java and Debugger for Java, `HS_DEBUG_PYTHON` to a Python interpreter with debugpy, `HS_JS_DEBUG_SERVER` to standalone js-debug's `src/dapDebugServer.js`, and `HS_GODOT_BIN` to Godot. Put Java, Cargo, LLDB and the `code` command on PATH. Optional `HS_DEBUG_TARGETS` selects a comma-separated subset. The runner creates scratch fixtures and starts a local Godot editor.
+
+Changes are in `tools/hs-cli/src/debug*.js`, the VS Code adapter and Steps panel, their host and protocol tests, and the extension manifest and VSIX. The main new entry points are `prepareDebug`, `readSteps`, the `human/steps` request and `registerStepsView`. The checkpoint also includes the previously pending sync, init discovery, adapter, provider, LSP, skill and demo changes. The Steps panel uses reviewed Step documents when provided. Automatic Step/IR generation, branch-aware semantic stepping, the T11 HTTP-specific acceptance fixture, Java Maven/Gradle debug, Godot worker inspection, and C#/Swift debugging remain outside the tested debugger scope.

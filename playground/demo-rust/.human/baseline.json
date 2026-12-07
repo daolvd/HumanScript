@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "module": "app",
+  "H": {
+    "Calculator.add/2": {
+      "file": "human/calculator.hs",
+      "hash": "d15b93375bf7ad464b20c3c22123bd972ca67dcb865c67f7f5df3b3fede0987e",
+      "logic": "d4a027aead576da96fdd863179913add71801daaa23b389f433b193becb1c264"
+    },
+    "Calculator.multiply/2": {
+      "file": "human/calculator.hs",
+      "hash": "fd2c571cb7cb58d8f9adc61e10dea6fbe431fd262cb59e388b366996cfde85c3",
+      "logic": "6d7653a37ced81af65fe710f2eb552e42a85d60094a059c88d2050ba5cb3dba0"
+    },
+    "Calculator.average/1": {
+      "file": "human/calculator.hs",
+      "hash": "ca5ceec737def4fcc49195c7fbf4113ec76448875beeca1d7f67708f8de72b95",
+      "logic": "31e60cd557af7973707fe860c6fac687320450aadf17b21f313103e0422979b9"
+    },
+    "Greeter.new/1": {
+      "file": "human/greeter.hs",
+      "hash": "c4254a432b4563496999ce405d72cc1174b756c671f8f195d09b213ede74b236",
+      "logic": "f7957c47972ea3b517b528bd274cf2004522c03cd9db639ff9b6c75f7d6354d3"
+    },
+    "Greeter.greet/1": {
+      "file": "human/greeter.hs",
+      "hash": "a0084d584b2dbe4bfe18545e60e833229bc12ba7b9b93d530d01123b54dba5ae",
+      "logic": "a0de474a9433dbb20b43bb42c0ecd965ecf504cb77112df4b6a7b3e2ff32f70a"
+    },
+    "main.main/0": {
+      "file": "human/main.hs",
+      "hash": "d41a602393303d08489a04506897aa25e5945a1f5abf9d13173eb4adec2a5389",
+      "logic": "d41a602393303d08489a04506897aa25e5945a1f5abf9d13173eb4adec2a5389"
+    }
+  },
+  "N": {
+    "Calculator.add/2": {
+      "file": "src/calculator.rs",
+      "hash": "340efc61440831f6d5bcd4d8a1b7974ad39d3f4e78b7870a3d3fb4160a57cb56",
+      "logic": "340efc61440831f6d5bcd4d8a1b7974ad39d3f4e78b7870a3d3fb4160a57cb56"
+    },
+    "Calculator.multiply/2": {
+      "file": "src/calculator.rs",
+      "hash": "e6434dd1065eddcf9e1fb026233bb9da6a691c4987cc9f9d4d3959a3b719d965",
+      "logic": "e6434dd1065eddcf9e1fb026233bb9da6a691c4987cc9f9d4d3959a3b719d965"
+    },
+    "Calculator.average/1": {
+      "file": "src/calculator.rs",
+      "hash": "76b2777430186cf1b1a1d5988e58e3543baa3b9a1851b383613234b52138cd06",
+      "logic": "76b2777430186cf1b1a1d5988e58e3543baa3b9a1851b383613234b52138cd06"
+    },
+    "Greeter.new/1": {
+      "file": "src/greeter.rs",
+      "hash": "57a6b788a790859a2abe86d8a8b6f6e224bd809f6df6b68da23ffd0dc5dce437",
+      "logic": "57a6b788a790859a2abe86d8a8b6f6e224bd809f6df6b68da23ffd0dc5dce437"
+    },
+    "Greeter.greet/1": {
+      "file": "src/greeter.rs",
+      "hash": "6f4cc4d3b6db080c5a80f0855956180f2066e85c66afaf8ca5b49f90f58d1935",
+      "logic": "6f4cc4d3b6db080c5a80f0855956180f2066e85c66afaf8ca5b49f90f58d1935"
+    },
+    "main.main/0": {
+      "file": "src/main.rs",
+      "hash": "30239baafdb80a9acecfbfbc2ff493213551d6c7c77da2fe7e759868a89678d0",
+      "logic": "30239baafdb80a9acecfbfbc2ff493213551d6c7c77da2fe7e759868a89678d0"
+    }
+  }
+}

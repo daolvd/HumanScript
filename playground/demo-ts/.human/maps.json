@@ -1,0 +1,10 @@
+{
+  "Calc.add/2": {
+    "human": "human/calc.hs",
+    "native": "src/calc.ts"
+  },
+  "Calc.multiply/2": {
+    "human": "human/calc.hs",
+    "native": "src/calc.ts"
+  }
+}

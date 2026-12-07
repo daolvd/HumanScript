@@ -1,7 +1,7 @@
 {
   "name": "humanscript-kit-tools",
   "displayName": "HumanScript Kit Tools",
-  "description": "HumanScript: syntax, language server (go-to-definition, completion, hover, diagnostics, create class) and kit commands.",
+  "description": "HumanScript language support, project commands, and native debugging with mapped Steps.",
   "version": "0.1.0",
   "publisher": "local",
   "private": true,
@@ -47,6 +47,26 @@
       {
         "command": "humanscript.goToCounterpart",
         "title": "HumanScript: Go to Counterpart (native <-> human)"
+      },
+      {
+        "command": "humanscript.sync.get",
+        "title": "HumanScript: Get Auto Sync"
+      },
+      {
+        "command": "humanscript.sync.set",
+        "title": "HumanScript: Set Auto Sync"
+      },
+      {
+        "command": "humanscript.sync.recommend",
+        "title": "HumanScript: Recommend Sync"
+      },
+      {
+        "command": "humanscript.debug",
+        "title": "HumanScript: Debug Project"
+      },
+      {
+        "command": "humanscript.showSteps",
+        "title": "HumanScript: Show Steps at Line"
       }
     ],
     "configuration": {
@@ -81,6 +101,16 @@
             "lsp"
           ],
           "description": "Arguments that start the language server over stdio."
+        },
+        "humanscript.debug.lldbPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to lldb-dap; otherwise look in Xcode or PATH."
+        },
+        "humanscript.debug.jsDebugServer": {
+          "type": "string",
+          "default": "",
+          "description": "Path to standalone js-debug src/dapDebugServer.js for JavaScript and TypeScript."
         }
       }
     },
@@ -96,6 +126,106 @@
       "[humanscript]": {
         "editor.semanticHighlighting.enabled": true
       }
+    },
+    "breakpoints": [
+      {
+        "language": "humanscript"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "humanscript",
+        "label": "HumanScript",
+        "languages": [
+          "humanscript"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "projectRoot": {
+                "type": "string",
+                "description": "Directory containing human.manage. Defaults to the current workspace folder."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments passed to the native program."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause at launch when the native adapter supports it."
+              },
+              "allowProjectBuild": {
+                "type": "boolean",
+                "description": "Allow an offline build of a reviewed Cargo project."
+              },
+              "rustBin": {
+                "type": "string",
+                "description": "Cargo binary target name for a custom entry point."
+              },
+              "python": {
+                "type": "string",
+                "description": "Python interpreter for debugpy and the program."
+              },
+              "jsDebugServer": {
+                "type": "string",
+                "description": "Path to standalone js-debug src/dapDebugServer.js."
+              },
+              "adapter": {
+                "type": "object",
+                "properties": {
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "description": "Connect to a running native DAP server on localhost."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "Native DAP executable that uses stdio."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Native DAP executable arguments."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "configurationSnippets": [
+          {
+            "label": "HumanScript: Launch",
+            "body": {
+              "type": "humanscript",
+              "name": "Debug HumanScript",
+              "request": "launch",
+              "projectRoot": "^\"${workspaceFolder}\""
+            }
+          }
+        ],
+        "initialConfigurations": [
+          {
+            "type": "humanscript",
+            "name": "Debug HumanScript",
+            "request": "launch"
+          }
+        ]
+      }
+    ],
+    "views": {
+      "debug": [
+        {
+          "id": "humanscript.steps",
+          "name": "HumanScript Steps",
+          "when": "inDebugMode"
+        }
+      ]
     }
   },
   "dependencies": {
@@ -104,6 +234,7 @@
   "activationEvents": [
     "onLanguage:humanscript",
     "workspaceContains:**/human.manage",
-    "workspaceContains:**/human/**/*.hs"
+    "workspaceContains:**/human/**/*.hs",
+    "onDebugAdapterProtocolTracker:humanscript"
   ]
 }

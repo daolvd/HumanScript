@@ -3,4 +3,6 @@
 
 const { main } = require('../src/cli');
 
-process.exitCode = main(process.argv.slice(2), { out: process.stdout, err: process.stderr });
+main(process.argv.slice(2), { out: process.stdout, err: process.stderr }).then((code) => {
+  process.exitCode = code;
+});

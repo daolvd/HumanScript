@@ -79,7 +79,7 @@
         },
         {
           "name": "keyword.other.humanscript",
-          "match": "\\b(abstract|class|interface|enum|record|extends|implements|import|package|new|this|super|instanceof|public|private|protected|static|final|native|strictfp|synchronized|transient|volatile|const|var|sealed|permits|module|requires|exports|opens|uses|provides|with|to|open|transitive)\\b"
+          "match": "\\b(abstract|class|interface|enum|record|extends|implements|impl|override|import|package|new|this|super|instanceof|public|private|protected|static|final|native|strictfp|synchronized|transient|volatile|const|var|sealed|permits|module|requires|exports|opens|uses|provides|with|to|open|transitive)\\b"
         },
         {
           "name": "keyword.declaration.humanscript",

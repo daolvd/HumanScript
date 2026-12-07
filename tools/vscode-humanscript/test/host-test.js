@@ -2,6 +2,7 @@ const vscode = require('vscode');
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
+const { execFileSync } = require('child_process');
 const RESULTS = process.env.RESULTS_FILE;
 const log = (m) => fs.appendFileSync(RESULTS, m + '\n');
 
@@ -29,6 +30,9 @@ async function body() {
   const cmds = await vscode.commands.getCommands(true);
   assert.ok(cmds.includes('humanscript.validateKit'), 'validateKit not registered');
   assert.ok(cmds.includes('humanscript.buildFixture'), 'buildFixture not registered');
+  for (const action of ['get', 'set', 'recommend']) {
+    assert.ok(cmds.includes('humanscript.sync.' + action), `sync ${action} not registered`);
+  }
   log('TEST commands registered');
 
   const langs = await vscode.languages.getLanguages();
@@ -80,25 +84,79 @@ async function body() {
   assert.ok(labels.includes('connect') && labels.includes('GoogleService'), 'completion should offer known symbols');
   log('TEST completion offers known symbols');
 
-  // A project folder other than the kit root: the server must still run (selected by path).
-  const demo = path.join(kit, 'playground/demo-app/human/Main.hs');
+  // Build an independent project fixture so edits in a playground never break navigation tests.
+  const fixture = process.env.HOST_FIXTURES;
+  fs.mkdirSync(path.join(fixture, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'src', 'base.rs'), 'pub trait Base { fn greet(&self) -> i32 { 7 } }\n');
+  fs.writeFileSync(path.join(fixture, 'src', 'child.rs'), 'use crate::base::Base;\npub struct Child;\nimpl Base for Child {}\n');
+  fs.writeFileSync(path.join(fixture, 'src', 'main.rs'), 'fn main() {}\n');
+  const cli = path.join(kit, 'tools/hs-cli/bin/hs.js');
+  execFileSync(cli, ['init', '--dir', fixture, '--target', 'rust', '--offline']);
+  const demo = path.join(fixture, 'human', 'main.hs');
+  fs.writeFileSync(demo, 'class main { void main() { Use Child.greet/0 for the default result.\n } }\n');
   const demoDoc = await vscode.workspace.openTextDocument(demo);
   await vscode.window.showTextDocument(demoDoc);
-  const gAt = demoDoc.getText().indexOf('Greeter.greet/1') + 'Greeter.'.length + 2;
+  const reference = demoDoc.getText().indexOf('Child.greet/0');
+  assert.ok(reference >= 0, 'fixture should contain a reference to the inherited Rust trait method');
+  const gAt = reference + 'Child.'.length + 2;
   const gPos = demoDoc.positionAt(gAt);
   let gDefs = [];
   for (let i = 0; i < 100 && gDefs.length === 0; i++) {
     gDefs = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', demoDoc.uri, gPos);
     if (gDefs.length === 0) await new Promise((r) => setTimeout(r, 200));
   }
-  assert.ok(gDefs.length > 0, 'Greeter.greet in prose should be navigable from a project folder');
+  assert.ok(gDefs.length > 0, 'Child.greet in prose should be navigable from a project folder');
   const gTargets = gDefs.map((d) => path.basename((d.uri || d.targetUri).fsPath));
-  assert.deepStrictEqual(gTargets, ['Greeter.hs'], `prose definition must stay on the human side, got ${gTargets.join(',')}`);
-  log('TEST prose Greeter.greet -> ' + gTargets.join(','));
+  assert.deepStrictEqual(gTargets, ['base.hs'], `trait default definition should resolve to base.hs, got ${gTargets.join(',')}`);
+  log('TEST prose Child.greet -> ' + gTargets.join(','));
+
+  const inheritedHover = await vscode.commands.executeCommand('vscode.executeHoverProvider', demoDoc.uri, gPos);
+  assert.match(inheritedHover.map((h) => h.contents.map((c) => c.value ?? c).join('\n')).join('\n'), /Base\.greet\/0/);
+  const inheritedCompletion = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', demoDoc.uri,
+    demoDoc.positionAt(reference + 'Child.'.length));
+  assert.ok(inheritedCompletion.items.some((i) => i.label === 'greet' && /Base/.test(i.detail)));
+  log('TEST inherited method hover and completion');
+
+  const demoEd = await vscode.window.showTextDocument(demoDoc);
+  demoEd.selection = new vscode.Selection(gPos, gPos);
+  await vscode.commands.executeCommand('humanscript.goToCounterpart');
+  assert.equal(path.basename(vscode.window.activeTextEditor.document.fileName), 'base.rs');
+  log('TEST inherited trait counterpart -> base.rs');
 
   const tokens = await vscode.commands.executeCommand('vscode.provideDocumentSemanticTokens', demoDoc.uri);
   assert.ok(tokens && tokens.data && tokens.data.length > 0, 'semantic tokens should be provided for prose references');
   log('TEST semantic tokens provided: ' + (tokens.data.length / 5) + ' token(s)');
+
+  const jsProject = path.join(path.dirname(fixture), 'js');
+  const native = path.join(jsProject, 'src', 'main.js');
+  fs.mkdirSync(path.dirname(native), { recursive: true });
+  fs.writeFileSync(native, 'function amount() {\n    return 7;\n}\n');
+  execFileSync(cli, ['init', '--dir', jsProject, '--target', 'javascript', '--offline']);
+  const baselineFile = path.join(jsProject, '.human', 'baseline.json');
+  const baseline = fs.readFileSync(baselineFile, 'utf8');
+  const settingsFile = path.join(jsProject, 'human.manage');
+  const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(native));
+  const command = (action, ...args) => vscode.commands.executeCommand('humanscript.sync.' + action, ...args);
+  const saveComment = async (comment) => {
+    assert.ok(await editor.edit((b) => b.insert(new vscode.Position(1, 0), `    // ${comment}\n`)));
+    assert.ok(await editor.document.save());
+  };
+  assert.equal(await command('get'), 'autosync: true');
+  assert.equal(await command('set', false), 'autosync: false');
+  assert.match(fs.readFileSync(settingsFile, 'utf8'), /^autosync: false$/m);
+  await saveComment('Manual sync');
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal(fs.readFileSync(baselineFile, 'utf8'), baseline, 'save should do nothing with autosync off');
+  assert.match(await command('recommend'), /accept.*main\.amount\/0|main\.amount\/0.*accept/);
+  assert.equal(fs.readFileSync(baselineFile, 'utf8'), baseline, 'recommend should leave the baseline unchanged');
+  assert.equal(await command('set', true), 'autosync: true');
+  await saveComment('Automatic sync');
+  for (let i = 0; i < 80 && fs.readFileSync(baselineFile, 'utf8') === baseline; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.notEqual(fs.readFileSync(baselineFile, 'utf8'), baseline, 'save should auto-sync a comment edit');
+  assert.match(execFileSync(cli, ['sync', '--dir', jsProject], { encoding: 'utf8' }), /no changes/);
+  log('TEST get/set/recommend and auto sync on save');
 
   await vscode.commands.executeCommand('humanscript.validateKit');
   log('TEST validateKit command resolved');

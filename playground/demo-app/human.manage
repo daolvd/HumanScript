@@ -4,7 +4,6 @@ semantic_language: [vi, en]
 modules:
   app:
     language: Java
-    version: 21
     build: javac
     human: human
     src: src

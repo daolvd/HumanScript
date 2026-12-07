@@ -26,10 +26,15 @@ Imports are project symbols or lib aliases, not Java package names by default. E
 ## Grammar sketch (EBNF, not parser generator source)
 ```ebnf
 file = [packageDecl], {importDecl}, {typeDecl} ;
-typeDecl = purposeComment, {modifier}, 'class', identifier, [typeParams], '{', {member}, '}' ;
+typeDecl = purposeComment, ( classDecl | interfaceDecl | traitImpl ) ;
+classDecl = ['abstract'], 'class', identifier, [typeParams], ['extends', identifier],
+            ['implements', typeNames], '{', {member}, '}' ;
+interfaceDecl = 'interface', identifier, ['extends', typeNames], '{', {member}, '}' ;
+traitImpl = 'impl', identifier, 'for', identifier, '{', {member}, '}' ;
+typeNames = identifier, {',', identifier} ;
 member = mainDecl | functionDecl | fieldDecl ;
 mainDecl = 'main', block ;
-functionDecl = {modifier}, type, identifier, [parameters], [throwsClause], block ;
+functionDecl = {modifier}, type, identifier, [parameters], [throwsClause], (block | ';') ;
 parameters = '(', [parameter, {',', parameter}], ')' ;
 parameter = [type], identifier ;
 fieldDecl = {modifier}, (type, identifier, ['=', expression] | identifier, '=', expression), terminator ;
@@ -45,6 +50,15 @@ type = identifier, ['<', type, {',', type}, '>'], { '[]' } ;
 terminator = ';' | logicalNewline | beforeClosingBrace ;
 ```
 Lexer must track strings, comments, escapes, delimiter depth and source offsets. URL `https://` in prose is not comment syntax. Structured expressions use precedence (unary, multiplicative, additive, comparison, equality, &&, ||); calls and member access; no JS truthiness or implicit coercion. Recognize explicit structured prefixes before prose; syntax failures of known code forms => SYN diagnostic; mixed ambiguous lines can use intent block. `->` accepts a structured expression or prose return intent, never both competing interpretations. Newlines in nested expression delimiters do not terminate. Multiline prose continuation indented or explicit intent block; preserve original spans. Full grammar requires golden parse tests before freezing.
+
+## Inheritance and interface contracts
+
+- Java class declarations can extend one class and implement interfaces. An abstract class can declare required methods with `abstract ReturnType name(...);`. Interface methods ending in `;` declare requirements. Interface methods with bodies can supply defaults.
+- `override` marks an implementation of an inherited declaration. The editor checks simple local declarations by name and arity. The native compiler checks signatures and target-specific rules. Inherited members retain their declaring source and identity. Implementations replace inherited members for lookup on the implementing type without duplicating them in its file.
+- For Rust, `interface Derived extends Base` denotes a trait with a supertrait. `impl Interface for Type` binds a trait to a concrete type. An implementation belongs to the trait named in its `impl`; a supertrait needs its own implementation. A trait body supplies a default and `abstract` declares a required member without a body. Rust has no class inheritance or Java-style abstract classes.
+- For GDScript, `class Child extends Base` maps to a script class and its single named base. `abstract class` and bodyless `abstract` methods map to Godot 4.5+ `@abstract`. GDScript declares an override by redeclaring the inherited method. The adapter adds the HumanScript `override` marker for locally indexed matches. GDScript has no interface declaration.
+- For C#, `abstract class`, `abstract` methods and `override` keep their native meaning. The adapter resolves the names in the native colon-delimited base list against local declarations to distinguish `extends` from `implements`. A class implementing an interface with a public method does not require a C# `override` modifier.
+- The CLI adopts simple native declarations and synchronizes members inside matched containers. Changes to inheritance declarations must be made explicitly on both sides and checked against the native build before baseline acceptance. Unsupported target syntax or mismatched hierarchy declarations produce a `TGT001` diagnostic.
 
 ## Purpose
 Purpose states what a class or a function is for. It is a statement, not a comment, so tools can read it, show it on hover, and send it to agents.

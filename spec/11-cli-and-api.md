@@ -1,7 +1,10 @@
 # 11 — CLI, service interfaces and storage
+The current Node CLI supports `hs init`, `hs sync`, `hs autosync`, `hs run`, `hs status`, `hs doctor`, `hs skill update` and `hs lsp`. `hs init` can adopt a supported native source tree when framework detection yields no match. Its project context records example file pairs, configuration paths and verified build metadata. `.human/maps.json` stores accepted member-to-file mappings. Translation requests draw the file pair for the requested member from the sync plan.
+
+`hs sync get`, `hs sync set true|false` and `hs sync recommend` read or update the autosync setting or report the current sync plan. `hs autosync --true` sets the flag, records explicit local provider authorization, and checks the forward plan immediately. `hs autosync --false` clears the flag and revokes authorization. `hs run` applies the forward plan before running when autosync is enabled. It tries authorized providers in manifest order when a CLI fails to complete a request. Invalid translations and native failures stop the run. `hs run --no-sync` skips the forward plan for that invocation.
+
 Proposed commands (not shipped):
 ```
-hs init [--target java]
 hs adopt --preview [--module backend]
 hs check [--json]
 hs compile --preview [--symbol ID] [--offline]
@@ -13,9 +16,10 @@ hs debug --module backend
 hs lib list | search NAME | add NAME --preview
 hs index rebuild
 hs migrate --to go --out migration/go
-hs doctor
 ```
 No preview writes accepted source; staging allowed. `--offline` means no provider/network; missing accepted cache/deps fails. Apply validates base revision, approval, all required checks; never silently apply. JSON output stable versioned schema, stderr human logs. Exit 0 success, 2 parse/type/ambiguity, 3 conflict/stale, 4 native validation failure, 5 policy/auth blocked, 6 unsupported target/capability, 7 tool/provider failure. Cancellation nonzero. Diagnostic codes stable: SYN001 syntax, SEM001 missing intent, SEM002 ambiguous/conflict intent, REF001 unresolved, TYPE001 mismatch, LIB001 unresolved library, TGT001 unsupported, GEN001 invalid output, SYNC001 drift, SYNC002 conflict, MAP001 unmapped, MAP002 stale build, TEST001 failed. Diagnostic includes code, severity, message, source span, related spans, actions; errors block publication.
+
+As an advisory release check, `hs init` can read the version of `/hs` from the official public GitHub repository. The lookup sends no project data and a failure does not change the init result. `--offline` and `--dry-run` skip the remote lookup. Skill releases increment `metadata.version` in `skills/hs/SKILL.md`; the CLI only installs its bundled copy.
 
 ## SPI sketch (Java interfaces; names normative only after implementation)
 ```

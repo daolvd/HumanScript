@@ -22,7 +22,7 @@ function withOverrides(entries, relDir, overrides) {
 function buildIndex(root, overrides = new Map()) {
   const cfg = loadProject(root);
   const H = scanTexts(withOverrides(readSide(root, cfg.human, '.hs'), cfg.human, overrides), 'hs', { collect: true });
-  const N = scanTexts(withOverrides(readSide(root, cfg.src, '.java'), cfg.src, overrides), 'java', { collect: true });
+  const N = scanTexts(withOverrides(readSide(root, cfg.src, cfg.ext), cfg.src, overrides), cfg.language, { collect: true });
   const baselinePath = path.join(root, '.human', 'baseline.json');
   const baseline = exists(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
   return { root, cfg, H, N, baseline };

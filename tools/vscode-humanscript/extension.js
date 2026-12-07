@@ -1,7 +1,7 @@
 'use strict';
 
 // HumanScript Kit Tools (VS Code client).
-// - Starts the hs language server (`hs lsp`, over stdio) for human/*.hs and src/**/*.java.
+// - Starts the hs language server (`hs lsp`, over stdio) for human/*.hs and native src/** files (Java, JavaScript, TypeScript, Python, Rust).
 // - Commands: Validate Kit and Build and Run Golden Fixture (no AI, no network, arguments as arrays).
 
 const vscode = require('vscode');
@@ -14,6 +14,7 @@ const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 let output;
 let client;
 let clientStarted = Promise.resolve();
+let hsCommand;
 
 function activate(context) {
   output = vscode.window.createOutputChannel('HumanScript');
@@ -23,8 +24,15 @@ function activate(context) {
     vscode.commands.registerCommand('humanscript.buildFixture', buildFixture),
     vscode.commands.registerCommand('humanscript.restartServer', restartServer),
     vscode.commands.registerCommand('humanscript.goToCounterpart', goToCounterpart),
+    vscode.commands.registerCommand('humanscript.sync.get', getSync),
+    vscode.commands.registerCommand('humanscript.sync.set', setSync),
+    vscode.commands.registerCommand('humanscript.sync.recommend', recommendSync),
   );
+  watchSyncSaves(context);
   startServer(context);
+  require('./debug').registerDebug(context, {
+    rootForEditor: syncProjectRoot, settings: setting, cli: () => hsCommand, log: (message) => output.appendLine(message),
+  });
 }
 
 async function deactivate() {
@@ -36,8 +44,9 @@ function setting(name, fallback) {
 }
 
 function startServer(context) {
+  hsCommand = resolveServerCommand(setting('server.command', 'hs'));
   const serverOptions = {
-    command: resolveServerCommand(setting('server.command', 'hs')),
+    command: hsCommand,
     args: setting('server.args', ['lsp']),
     transport: TransportKind.stdio,
   };
@@ -47,10 +56,10 @@ function startServer(context) {
     documentSelector: [
       { language: 'humanscript' },
       { scheme: 'file', pattern: '**/human/**/*.hs' },
-      { scheme: 'file', pattern: '**/src/**/*.java' },
+      { scheme: 'file', pattern: '**/src/**/*.{java,js,ts,py,rs,gd,cs,swift}' },
     ],
     synchronize: {
-      fileEvents: vscode.workspace.createFileSystemWatcher('**/{human.manage,human/**/*.hs,src/**/*.java}'),
+      fileEvents: vscode.workspace.createFileSystemWatcher('**/{human.manage,human/**/*.hs,src/**/*.{java,js,ts,py,rs,gd,cs,swift}}'),
     },
     outputChannel: output,
   };
@@ -102,6 +111,114 @@ async function goToCounterpart() {
 async function restartServer() {
   if (client) await client.restart();
   vscode.window.showInformationMessage('HumanScript: language server restarted.');
+}
+
+function syncProjectRoot(doc = vscode.window.activeTextEditor?.document) {
+  if (doc?.uri.scheme === 'file') {
+    let dir = path.dirname(doc.uri.fsPath);
+    const boundary = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath;
+    while (!fs.existsSync(path.join(dir, 'human.manage'))) {
+      const parent = path.dirname(dir);
+      if (dir === boundary || dir === parent) return undefined;
+      dir = parent;
+    }
+    return dir;
+  }
+  const roots = (vscode.workspace.workspaceFolders || []).map((folder) => folder.uri.fsPath)
+    .filter((root) => fs.existsSync(path.join(root, 'human.manage')));
+  return roots.length === 1 ? roots[0] : undefined;
+}
+
+async function syncCommand(action, args = [], { root = syncProjectRoot(), automatic = false } = {}) {
+  if (!vscode.workspace.isTrusted) {
+    if (!automatic) vscode.window.showWarningMessage('HumanScript sync commands require a trusted workspace.');
+    return undefined;
+  }
+  if (!root) {
+    vscode.window.showInformationMessage('Open a file in a HumanScript project to use sync commands.');
+    return undefined;
+  }
+  const result = await run(hsCommand, ['sync', action, ...args], root);
+  const message = (result.stdout + result.stderr).trim();
+  if (message) output.appendLine(`[${path.basename(root)}] ${message}`);
+  if (result.code !== 0) {
+    if (!automatic) vscode.window.showErrorMessage(`HumanScript sync exited ${result.code}. See the HumanScript output.`);
+    return undefined;
+  }
+  return message;
+}
+
+async function getSync() {
+  const value = await syncCommand('get');
+  if (value) vscode.window.showInformationMessage(`HumanScript ${value}`);
+  return value;
+}
+
+async function setSync(enabled) {
+  if (!vscode.workspace.isTrusted) return syncCommand('get');
+  const root = syncProjectRoot();
+  if (!root) return syncCommand('get');
+  const choices = [
+    { label: 'On', description: 'Sync before hs run and check changes on save', enabled: true },
+    { label: 'Off', description: 'Sync only when requested', enabled: false },
+  ];
+  const selected = typeof enabled === 'boolean' ? enabled : (await vscode.window.showQuickPick(choices, { placeHolder: 'Set autosync in human.manage' }))?.enabled;
+  if (selected === undefined) return undefined;
+  if (vscode.workspace.textDocuments.some((doc) => doc.fileName === path.join(root, 'human.manage') && doc.isDirty)) {
+    vscode.window.showWarningMessage('Save human.manage before changing autosync.');
+    return undefined;
+  }
+  const value = await syncCommand('set', [String(selected)], { root });
+  if (value) vscode.window.showInformationMessage(`Saved ${value} in human.manage`);
+  return value;
+}
+
+async function recommendSync() {
+  const message = await syncCommand('recommend');
+  if (message) output.show(true);
+  return message;
+}
+
+function watchSyncSaves(context) {
+  const pending = new Map();
+  const active = new Set();
+  context.subscriptions.push({
+    dispose: () => {
+      for (const item of pending.values()) clearTimeout(item.timer);
+      pending.clear();
+    },
+  });
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((doc) => {
+    if (!vscode.workspace.isTrusted || doc.uri.scheme !== 'file' || !/\.(?:hs|java|[jt]s|py|rs|gd|cs|swift)$/.test(doc.fileName)) return;
+    const root = syncProjectRoot(doc);
+    if (!root) return;
+    const item = pending.get(root) ?? { files: new Set() };
+    clearTimeout(item.timer);
+    item.files.add(path.relative(root, doc.uri.fsPath));
+    item.timer = setTimeout(async () => {
+      if (active.has(root)) return;
+      active.add(root);
+      try {
+        while (pending.has(root)) {
+          const next = pending.get(root);
+          pending.delete(root);
+          clearTimeout(next.timer);
+          if (vscode.workspace.textDocuments.some((open) => open.isDirty && open.uri.scheme === 'file' && syncProjectRoot(open) === root)) break;
+          for (const file of next.files) {
+            const result = await syncCommand('recommend', ['--on-save', file], { root, automatic: true });
+            if (!result) continue;
+            vscode.window.setStatusBarMessage(result.startsWith('Auto sync') ? `HumanScript: ${result}` : 'HumanScript: review the sync plan in HumanScript output', 6000);
+            break;
+          }
+        }
+      } catch (error) {
+        output.appendLine(`Auto sync failed: ${error.message}`);
+      } finally {
+        active.delete(root);
+      }
+    }, 400);
+    pending.set(root, item);
+  }));
 }
 
 // The kit root is a workspace folder containing AGENTS.md and tools/validate_kit.py.

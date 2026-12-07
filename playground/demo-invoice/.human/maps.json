@@ -1,0 +1,14 @@
+{
+  "invoice.subtotal/1": {
+    "human": "human/invoice.hs",
+    "native": "src/invoice.js"
+  },
+  "invoice.withTax/2": {
+    "human": "human/invoice.hs",
+    "native": "src/invoice.js"
+  },
+  "invoice.formatVnd/1": {
+    "human": "human/invoice.hs",
+    "native": "src/invoice.js"
+  }
+}

@@ -13,5 +13,9 @@ Renames use stable IDs and AST evidence; deletes use tombstones until accepted. 
 
 Manager manifests follow same three-way policy, dependency resolution only after review. File watcher debounces and coalesces; generation writes tagged by transaction ID/hash, prevent loops. No watcher writes while editor unsaved buffers or conflicts. Per-symbol cache invalidated by contract/version changes.
 
+## Opt-in forward sync before run
+
+`autosync: true` enables a forward plan before `hs run`. `hs autosync --true` authorizes the local provider list for this checkout and checks for pending changes immediately. The run applies the current forward plan through the same baseline, verification and native validation gates as manual apply. Conflict, stale plan, verification failure or native validation failure prevents launch. Native-only drift is reported. Reverse changes and deletes require manual review. `autosync: false` leaves sync as a separate command. On save, VS Code may accept comment and purpose edits which need neither an agent nor native validation. It displays a recommendation for behavioral changes.
+
 ## Journal
 stage -> validated -> reviewed -> committing -> accepted (or failed/conflict). Write transaction manifest with before/after hashes and backup paths; check compare-and-swap before replacing; lock workspace; use atomic rename per file, journal for crash recovery across files. Recover rollback/complete by journal and verified hashes; never overwrite new edits during recovery. Update baseline last. Git commit recommended but do not commit/push automatically. Track .human/cache, index and staging as disposable local; lock/maps/origins/IR/steps accepted are versioned.

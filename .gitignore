@@ -10,4 +10,6 @@ node_modules/
 
 # Local Claude Code config (skill symlinks are machine-specific)
 .claude/
-.human/run/
+**/.human/run/
+**/.human/journal/
+__pycache__/

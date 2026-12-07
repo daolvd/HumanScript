@@ -15,6 +15,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/init.test.js test/sync.test.js test/lsp.test.js test/run.test.js test/context.test.js"
+    "test": "node --test test/init.test.js test/sync.test.js test/lsp.test.js test/langs.test.js test/run.test.js test/context.test.js"
   }
 }

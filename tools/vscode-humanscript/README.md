@@ -1,9 +1,9 @@
 # HumanScript Kit Tools (VS Code)
 
-A thin, local VS Code extension for working on this kit. It starts the HumanScript language server (`hs lsp`) and adds kit commands. It is not the T10 plugin in `implementation/TICKETS.md`: there are no four views and no debugger yet.
+A local VS Code extension that connects the HumanScript language server and source maps to native IDE tools.
 
 ## What it does
-- Syntax highlighting for `humanscript` files (`.hs` inside `human/` folders, opt-in via `.vscode/settings.json`).
+- Syntax highlighting for `humanscript` files (`.hs` inside `human/` folders).
 - Language server (`hs lsp`), started when a `humanscript` file is opened or a `human.manage` exists:
   - Go to definition (Cmd+click or F12) stays on the same side: in a human file it opens the human file, in a Java file the Java file.
   - Option+F12 (command **HumanScript: Go to Counterpart**) opens the matching file on the other side. VS Code does not allow binding Option+click to a different action (Option+click adds a cursor), so the shortcut is on the keyboard.
@@ -12,14 +12,30 @@ A thin, local VS Code extension for working on this kit. It starts the HumanScri
   - Diagnostics: unbalanced braces, unreviewed intent (`CHƯA XÁC NHẬN`), members changed on one side, conflicts, classes missing on the other side, and `PROJ001` when `human.manage` is broken.
   - Quick fix **Create class on the other side** for a class with no counterpart. It creates the mirror file with an empty class.
 - Command **HumanScript: Restart Language Server**.
+- Commands **HumanScript: Get Auto Sync**, **HumanScript: Set Auto Sync**, and **HumanScript: Recommend Sync** read or update `autosync` in `human.manage` or show the current plan. In a trusted workspace with autosync enabled, saving can record comment or `purpose` changes when the project has no pending unsaved edits. Behavioral edits surface a sync recommendation. Authorize provider calls with `/hs autosync --true` in the agent CLI or `hs autosync --true` in a terminal, and run `hs run` to sync before native execution.
 - Command **HumanScript: Validate Kit** runs `tools/validate_kit.py`.
 - Command **HumanScript: Build and Run Golden Fixture** compiles `examples/http-java/src` with `javac` into a temp directory, runs `Main`, and reports `HTTP fixture PASS`.
 
-## What it does not do yet
+## Debug a HumanScript project
+
+Open a trusted workspace containing `human.manage`. Save and synchronize both sources, set a breakpoint in `human/`, and run **HumanScript: Debug Project** or select **Debug HumanScript** in Run and Debug.
+
+| Language | Local debugger |
+| --- | --- |
+| Java (`build: javac`) | **Debugger for Java** and a JDK |
+| Rust | `cargo`, `Cargo.lock`, and `lldb-dap` |
+| Python | `debugpy` installed for `humanscript.pythonPath` |
+| JavaScript and TypeScript | Standalone js-debug server, set with `humanscript.debug.jsDebugServer` |
+| GDScript | Running Godot editor with the configured local DAP port |
+
+Use **HumanScript Steps** in Run and Debug, or run **HumanScript: Show Steps at Line**. Expand a Step to inspect its operation, inputs, outputs, effects, call target, error policy, and successors. Select a native location to open its source. Call Stack and Variables reflect the native debugger. Step values appear only when the selected paused frame exposes the matching variable. At an exception stop, a unique exact Step in the top frame gets the failure marker. A shared location shows its ambiguity and the native exception link.
+
+On a line with reviewed Step mappings, the breakpoint uses the first mapped native location. With member-level sync metadata alone, set breakpoints at function declarations. Stepping follows the native debugger. The source binding format is in `spec/07-debugger.md` at the kit root.
+
+## Current limits
 - No rename, no overload-aware navigation (same-arity overloads are reported as SEM002), no code actions other than create class.
-- No Steps/Code/Native views, origin UI or sync preview (T10).
-- No debugger (DAP/JDI, T11).
-- Language features only cover one Java module built with `javac`.
+- The dedicated Code, Native and origin views are tracked in T10. Steps lives in Run and Debug.
+- The selected native language in `human.manage` determines the indexed files. Java, JavaScript, TypeScript, Python, Rust, GDScript, C# and Swift are recognized. Locally indexed inherited members link to their declaring file.
 - Prose lines (unmarked text) are not highlighted.
 - Not published to the Marketplace. A local VSIX is built at `dist/humanscript-kit-tools-0.1.0.vsix`.
 
@@ -30,7 +46,9 @@ code --install-extension tools/vscode-humanscript/dist/humanscript-kit-tools-0.1
 Rebuild it after changes (run in this folder): `npx @vscode/vsce package --allow-missing-repository --skip-license --out dist/humanscript-kit-tools-0.1.0.vsix`. Runtime dependencies (`vscode-languageclient`) are bundled, so do not pass `--no-dependencies`.
 
 ## Tests
-`test/run-host-test.sh` launches a real VS Code Extension Development Host with a throwaway profile and checks activation, command registration, `human/*.hs` language association, that non-`human/` `.hs` files are left alone, and that the language server answers go-to-definition, hover and completion on the golden fixture. It prints `HOST TEST PASSED` on success. It requires the `code` CLI on PATH.
+`test/run-host-test.sh` launches a real VS Code Extension Development Host with a throwaway profile. It checks activation, file associations, Java and Rust navigation, and JavaScript sync settings and save behavior. It prints `HOST TEST PASSED` on success and requires the `code` CLI on PATH.
+
+`node --test test/debug.test.js` covers preparation and DAP failures. `test/run-debug-host-test.sh` exercises native runtimes in a real VS Code host. See `VALIDATION.md` at the kit root for setup and results.
 
 ## Run it from this repo
 1. Open the kit root in VS Code.

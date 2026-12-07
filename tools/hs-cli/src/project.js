@@ -5,10 +5,17 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Diag, exists, listFiles, posix } = require('./util');
+const { Diag, exists, listFiles, posix, sha256 } = require('./util');
+const { langFor } = require('./langs');
+const { SWIFT_SDKS } = require('./langs/swift');
+const { AGENT_PROVIDERS } = require('./providers');
+const ASGI_ENTRY = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$/;
 
 function unquote(s) {
   const t = s.trim();
+  if (t.startsWith('"') && t.endsWith('"')) {
+    try { return JSON.parse(t); } catch { return t.slice(1, -1); }
+  }
   if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1);
   return t;
 }
@@ -26,7 +33,7 @@ function parseScalar(rest, lineNo) {
 function parseManifest(text) {
   const root = {};
   const stack = [{ indent: -1, obj: root }];
-  text.split('\n').forEach((raw, idx) => {
+  text.split(/\r?\n/).forEach((raw, idx) => {
     const lineNo = idx + 1;
     const body = raw.replace(/(^|\s)#.*$/, '');
     if (!body.trim()) return;
@@ -38,6 +45,26 @@ function parseManifest(text) {
     const parent = stack[stack.length - 1].obj;
     const key = m[1];
     const rest = (m[2] || '').trim();
+    if (parent === root && key === 'autosync') {
+      if (indent || Object.hasOwn(root, key) || !['true', 'false'].includes(rest)) {
+        throw new Diag(2, `human.manage line ${lineNo}: declare autosync once at the top level as true or false`);
+      }
+      root.autosync = rest === 'true';
+      return;
+    }
+    if (parent === root && key === 'provider') {
+      if (indent || Object.hasOwn(root, key)) {
+        throw new Diag(2, `human.manage line ${lineNo}: declare provider once at the top level`);
+      }
+      const value = parseScalar(rest, lineNo);
+      const providers = Array.isArray(value) ? value : [value];
+      if (!providers.length || new Set(providers).size !== providers.length
+          || providers.some((name) => !AGENT_PROVIDERS.includes(name))) {
+        throw new Diag(2, `human.manage line ${lineNo}: provider must be an agent name or a list of distinct names: [${AGENT_PROVIDERS.join(', ')}]`);
+      }
+      root.provider = providers;
+      return;
+    }
     if (rest === '') {
       const child = {};
       parent[key] = child;
@@ -49,36 +76,93 @@ function parseManifest(text) {
   return root;
 }
 
+// human.manage `sync:` decides which directions `hs sync` and `hs run` may use. The spec (spec/04-sync.md)
+// defines FORWARD (human is authoritative: a2b only) and BIDIRECTIONAL (both sides editable: a2b, b2a, both).
+const SYNC_MODES = {
+  FORWARD: ['a2b'],
+  BIDIRECTIONAL: ['a2b', 'b2a', 'both'],
+};
+
 function checkRelPath(value, field) {
   if (typeof value !== 'string' || !value) throw new Diag(2, `module field '${field}' is required`);
-  if (path.isAbsolute(value) || value.split(/[\\/]/).includes('..')) {
+  if (path.isAbsolute(value) || /[\r\n\t#]/.test(value) || value.split(/[\\/]/).includes('..')) {
     throw new Diag(2, `module field '${field}' must be a relative path inside the project`);
   }
   return posix(path.normalize(value));
 }
 
-/** Loads the single Java module this MVP syncs. More than one module is refused rather than picked silently. */
+/** Reject symlinks along configured paths before reading or writing project files. */
+function safeProjectPath(root, rel) {
+  let abs = root;
+  for (const part of checkRelPath(rel, 'project path').split('/')) {
+    abs = path.join(abs, part);
+    if (exists(abs) && fs.lstatSync(abs).isSymbolicLink()) {
+      throw new Diag(5, `project path is a symlink: ${rel}`);
+    }
+  }
+  return abs;
+}
+
+function nativeFiles(root, src, ext) {
+  return listFiles(safeProjectPath(root, src), ext, { flat: src === '.' });
+}
+
+/** Loads the single native module this version syncs. More than one module is refused rather than picked silently. */
 function loadProject(root) {
-  const file = path.join(root, 'human.manage');
+  const file = safeProjectPath(root, 'human.manage');
   if (!exists(file)) throw new Diag(2, `human.manage not found in ${root}: run hs init first`);
-  const manifest = parseManifest(fs.readFileSync(file, 'utf8'));
+  const manifestSource = fs.readFileSync(file);
+  const manifest = parseManifest(manifestSource.toString('utf8'));
   const names = Object.keys(manifest.modules || {});
   if (names.length !== 1) throw new Diag(6, `this version syncs exactly one module; human.manage declares ${names.length}`);
   const mod = manifest.modules[names[0]];
-  if (mod.language !== 'Java') throw new Diag(6, `unsupported module language '${mod.language}': only Java is supported`);
+  for (const field of ['autosync', 'provider']) {
+    if (Object.hasOwn(mod, field)) throw new Diag(2, `human.manage: declare ${field} at the top level, outside modules`);
+  }
+  const lang = langFor(mod.language);
+  const build = mod.build || lang.defaultBuild;
+  const swiftSdk = mod.config?.swift_sdk || '';
+  const asgiEntry = mod.config?.asgi_entry || '';
+  if (asgiEntry && (lang.id !== 'python' || typeof asgiEntry !== 'string' || !ASGI_ENTRY.test(asgiEntry))) {
+    throw new Diag(6, 'config.asgi_entry requires a Python module:attribute entry point');
+  }
+  if (swiftSdk && (lang.id !== 'swift' || !SWIFT_SDKS.includes(swiftSdk))) {
+    throw new Diag(6, `config.swift_sdk requires the Swift target and one of: ${SWIFT_SDKS.join(', ')}`);
+  }
+  if (!lang.buildNames.includes(build)) {
+    throw new Diag(6, `build '${build}' does not fit ${lang.label}: use one of ${lang.buildNames.join(', ')}`);
+  }
+  if (!Object.prototype.hasOwnProperty.call(SYNC_MODES, mod.sync)) {
+    throw new Diag(2, `human.manage: module field 'sync' must be ${Object.keys(SYNC_MODES).join(' or ')} (got '${mod.sync || ''}')`);
+  }
   return {
     module: names[0],
+    autosync: manifest.autosync ?? false,
+    providers: manifest.provider ?? [],
+    manifestHash: sha256(manifestSource),
+    sync: mod.sync,
+    allowedModes: SYNC_MODES[mod.sync],
+    // Language of HumanScript prose: the first entry of semantic_language (vi or en).
+    proseLanguage: ({ vi: 'Vietnamese', en: 'English' })[[].concat(manifest.semantic_language || ['vi'])[0]] || String([].concat(manifest.semantic_language || ['vi'])[0]),
+    docLang: [].concat(manifest.semantic_language || ['vi'])[0] === 'en' ? 'en' : 'vi',
+    // With no direction given, `hs sync` does the full set the manifest allows.
+    defaultMode: mod.sync === 'FORWARD' ? 'a2b' : 'both',
+    language: lang.id,
+    ext: lang.ext,
     src: checkRelPath(mod.src, 'src'),
     human: checkRelPath(mod.human, 'human'),
-    build: mod.build || '',
+    build,
+    swiftSdk,
+    asgiEntry,
     main: mod.main || '',
+    framework: typeof mod.config?.framework === 'string' && /^[\w@ ,/.-]{1,160}$/.test(mod.config.framework) ? mod.config.framework : '',
   };
 }
 
 /** Reads every file with the given extension under relDir as [{file, text}] with posix paths relative to the root. */
 function readSide(root, relDir, ext) {
-  const absDir = path.join(root, relDir);
-  return listFiles(absDir, ext).map((rel) => ({
+  const absDir = safeProjectPath(root, relDir);
+  return nativeFiles(root, relDir, ext).map((rel) => ({
     file: posix(path.join(relDir, rel)),
     text: fs.readFileSync(path.join(absDir, rel), 'utf8'),
   }));
@@ -87,29 +171,30 @@ function readSide(root, relDir, ext) {
 /** Mirror file of a source file on the other side: human/a/B.hs <-> src/a/B.java. */
 function mirrorFile(cfg, file, fromSide) {
   if (fromSide === 'H') {
-    const inner = file.slice(cfg.human.length + 1).replace(/\.hs$/, '.java');
+    const inner = file.slice(cfg.human.length + 1).replace(/\.hs$/, cfg.ext);
     return posix(path.join(cfg.src, inner));
   }
-  const inner = file.slice(cfg.src.length + 1).replace(/\.java$/, '.hs');
+  const inner = (cfg.src === '.' ? file : file.slice(cfg.src.length + 1)).replace(new RegExp(`${cfg.ext.replace('.', '\\.')}$`), '.hs');
   return posix(path.join(cfg.human, inner));
 }
 
-/** Shell text for a class created on the target side. Java gets a package line derived from the directory. */
-function shellText(cfg, targetFile, toSide, kind, name) {
-  const word = kind === 'interface' ? 'interface' : 'class';
-  if (toSide === 'H') return `${word} ${name} {\n}\n`;
-  const dir = posix(path.dirname(path.relative(cfg.src, targetFile)));
-  const pkg = dir === '.' || dir === '' ? '' : `package ${dir.split('/').join('.')};\n\n`;
-  return `${pkg}${word} ${name} {\n}\n`;
+/**
+ * Text of a new file that declares class `name` on `toSide` ('H' = HumanScript, 'N' = native language).
+ * The native shell comes from the language adapter (package line, file layout).
+ */
+function classShellText(cfg, targetFile, toSide, kind, name) {
+  if (toSide === 'H') return `${kind === 'interface' ? 'interface' : 'class'} ${name} {\n}\n`;
+  const adapter = langFor(cfg.language);
+  return adapter.shell(name, kind, { relDir: posix(path.dirname(path.relative(cfg.src, targetFile))) });
 }
 
 /** Project context for agents: project.context.md at the project root. Empty when absent. Capped to keep prompts small. */
 const CONTEXT_LIMIT = 8000;
 function readProjectContext(root) {
-  const file = path.join(root, 'project.context.md');
+  const file = safeProjectPath(root, 'project.context.md');
   if (!exists(file)) return '';
   const text = fs.readFileSync(file, 'utf8');
   return text.length > CONTEXT_LIMIT ? `${text.slice(0, CONTEXT_LIMIT)}\n[truncated]` : text;
 }
 
-module.exports = { parseManifest, loadProject, readSide, mirrorFile, shellText, readProjectContext, CONTEXT_LIMIT };
+module.exports = { checkRelPath, safeProjectPath, nativeFiles, parseManifest, loadProject, readSide, mirrorFile, classShellText, readProjectContext, CONTEXT_LIMIT };

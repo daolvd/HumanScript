@@ -14,13 +14,24 @@ const { loadProject } = require('./project');
 const { PROVIDERS } = require('./providers');
 
 const SYNC_USAGE = `Usage: hs sync <direction> [--provider NAME] [--apply --plan ID] [--allow-delete] [--dir PATH]
+       hs sync get | set true|false | recommend [--dir PATH]
+       hs sync enable claude|codex|agy | disable [--dir PATH]
 
   direction  a2b (a->b, human to native), b2a (b->a, native to human), both (a<>b).
-             Shell note: quote a>b, or use a2b / b2a / both.
+             Shell note: quote a>b, or use a2b / b2a / both. The direction must be allowed by human.manage
+             sync: (FORWARD: a2b only; BIDIRECTIONAL: all). Without a direction, the manifest's full set is used.
   (default)  preview only: prints the plan and its id. Writes nothing and calls no agent.
+  get / set  read or change autosync in human.manage. Manual sync is available in either mode.
+  enable / disable   allow or revoke a local provider for automatic sync before hs run.
+  recommend  preview the allowed direction and suggest the next command without calling an agent.
   --apply    apply the plan whose id is given with --plan. Needs --provider when rendering.
   --provider claude | codex | agy   agent used to render members (text only, no tools, no repo access).
   --allow-delete   also delete members removed on the changed side.
+  --prefer human|native   resolve conflicts (both sides changed a member) by keeping that side.
+  --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline.
+  --no-verify      skip the second agent check that the translation matches its source.
+  Edits to comments or purpose only are accepted without an agent call. A HumanScript member that still
+  has a CHƯA XÁC NHẬN / UNREVIEWED line is never sent to an agent.
   Exit: 0 ok or no changes, 3 conflict/stale/plan mismatch, 5 blocked, 4 native build failed.
 `;
 
@@ -29,26 +40,35 @@ const USAGE = `Usage: hs <command> [options]
 Commands:
   init   create the project files and the mirrored human/ skeleton of src/
   sync   synchronize human (a) and native (b): a2b, b2a or both
+  autosync --true or --false   enable and check pending HumanScript changes, or switch to manual sync
   run    compile the native module and run a file's class (hs run [file])
-  doctor check tools (node, javac, java, agents) and the project files, in plain words
+  status where the project stands and what to do next (no agent calls)
+  skill  hs skill update: refresh the project's copy of the /hs skill from the kit
+  doctor check tools (node, the project's language toolchain, agents) and the project files, in plain words
   lsp    run the language server over stdio (used by the VS Code extension)
 
 Run 'hs init --help' or 'hs sync --help' for options.
 `;
 
 function parseSyncArgs(args) {
-  const opts = { mode: null, dir: '.', provider: null, apply: false, planId: null, allowDelete: false };
+  const opts = { mode: null, dir: '.', provider: null, apply: false, planId: null, allowDelete: false, prefer: null, noVerify: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--apply') opts.apply = true;
+    else if (arg === '--allow-project-build') opts.allowProjectBuild = true;
     else if (arg === '--allow-delete') opts.allowDelete = true;
-    else if (arg === '--provider' || arg === '--plan' || arg === '--dir') {
+    else if (arg === '--no-verify') opts.noVerify = true;
+    else if (arg === '--provider' || arg === '--plan' || arg === '--dir' || arg === '--prefer') {
       if (i + 1 >= args.length) throw new Diag(64, `hs sync: ${arg} requires a value`);
       const value = args[++i];
       if (arg === '--provider') {
         if (!PROVIDERS.includes(value)) throw new Diag(64, `hs sync: unknown provider '${value}' (use one of: ${PROVIDERS.join(', ')})`);
         opts.provider = value;
       } else if (arg === '--plan') opts.planId = value;
+      else if (arg === '--prefer') {
+        if (value !== 'human' && value !== 'native') throw new Diag(64, `hs sync: --prefer must be human or native, not '${value}'`);
+        opts.prefer = value;
+      }
       else opts.dir = value;
     } else if (!arg.startsWith('--') && opts.mode === null) {
       opts.mode = sync.parseMode(arg);
@@ -56,7 +76,6 @@ function parseSyncArgs(args) {
       throw new Diag(64, `hs sync: unknown option '${arg}'`);
     }
   }
-  if (opts.mode === null) throw new Diag(64, 'hs sync: give a direction: a2b, b2a or both');
   return opts;
 }
 
@@ -65,10 +84,12 @@ function runSync(args, out, err) {
     out.write(SYNC_USAGE);
     return 0;
   }
+  if (['get', 'set', 'recommend', 'enable', 'disable'].includes(args[0])) return require('./sync-settings').syncSettings(args, out);
   const opts = parseSyncArgs(args);
   const root = path.resolve(opts.dir);
   if (!exists(root)) throw new Diag(64, `hs sync: project directory does not exist: ${root}`);
   const cfg = loadProject(root);
+  if (opts.mode === null) opts.mode = cfg.defaultMode;
 
   if (!opts.apply) {
     const plan = sync.previewPlan(root, cfg, opts.mode, opts);
@@ -77,7 +98,9 @@ function runSync(args, out, err) {
     if (hasConflict) err.write('conflicts present: resolve them before applying\n');
     if (plan.ops.some((o) => o.action !== 'conflict' && o.action !== 'blocked') && !hasConflict) {
       const providerHint = plan.ops.some((o) => o.action === 'render') ? ' --provider <claude|codex|agy>' : '';
-      out.write(`No files were changed. To apply: hs sync ${args[0]} --apply --plan ${plan.id}${providerHint}\n`);
+      const buildHint = ['maven', 'gradle'].includes(cfg.build) && plan.ops.some((op) => op.checkNative || op.dir === 'a2b' && ['render', 'delete'].includes(op.action)) ? ' --allow-project-build' : '';
+      const preferHint = opts.prefer ? ` --prefer ${opts.prefer}` : '';
+      out.write(`No files were changed. To apply: hs sync ${plan.mode} --apply --plan ${plan.id}${preferHint}${providerHint}${buildHint}\n`);
     }
     return hasConflict ? 3 : 0;
   }
@@ -87,12 +110,13 @@ function runSync(args, out, err) {
   if (result.applied === 0) {
     out.write('Nothing to apply.\n');
   } else {
-    out.write(`Applied ${result.applied} operation(s). Journal: .human/journal/${result.txid}/journal.json\n`);
+    for (const r of result.rendered) out.write(`--- written ${r.file} (${r.key}, ${r.dir}):\n${r.text}\n`);
+    out.write(`Applied ${result.applied} operation(s).${result.txid ? ` Journal: .human/journal/${result.txid}/journal.json` : ' Baseline updated; no file was written.'}\n`);
   }
   return 0;
 }
 
-function main(argv, { out, err }) {
+async function main(argv, { out, err }) {
   try {
     if (argv.length === 0 || ['help', '--help', '-h'].includes(argv[0])) {
       out.write(USAGE);
@@ -104,9 +128,10 @@ function main(argv, { out, err }) {
         out.write(INIT_USAGE);
         return 0;
       }
-      return init(rest, out, err);
+      return await init(rest, out, err);
     }
     if (command === 'sync') return runSync(rest, out, err);
+    if (command === 'autosync') return require('./sync-settings').autosyncCommand(rest, out);
     if (command === 'run') {
       if (rest.includes('--help') || rest.includes('-h')) {
         out.write(RUN_USAGE);
@@ -119,6 +144,15 @@ function main(argv, { out, err }) {
       const dirIndex = rest.indexOf('--dir');
       const root = require('path').resolve(dirIndex >= 0 ? rest[dirIndex + 1] : '.');
       return doctorCommand(root, out);
+    }
+    if (command === 'status') return require('./status').statusCommand(rest, out);
+    if (command === 'skill') return require('./status').skillCommand(rest, out);
+    if (command === 'debug-prepare') {
+      if (rest.length !== 3) throw new Diag(64, 'debug-prepare is used by the VS Code debug extension');
+      const [root, buildDir, options] = rest;
+      const prepared = require('./debug').prepareDebug(root, buildDir, JSON.parse(options));
+      out.write(`${JSON.stringify(prepared)}\n`);
+      return 0;
     }
     if (command === 'lsp') {
       // Language server over stdio. Does not return until the client disconnects.

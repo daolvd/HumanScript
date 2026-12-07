@@ -28,16 +28,16 @@ function exists(p) {
 }
 
 /** Recursively lists files under absDir whose name ends with ext, as sorted posix paths relative to absDir. */
-function listFiles(absDir, ext) {
+function listFiles(absDir, ext, { flat = false } = {}) {
   const out = [];
-  if (!exists(absDir)) return out;
+  if (!exists(absDir) || !fs.lstatSync(absDir).isDirectory()) return out;
   const walk = (dir, rel) => {
     const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const ent of entries) {
       if (ent.name.startsWith('.')) continue;
       const abs = path.join(dir, ent.name);
       const r = rel ? `${rel}/${ent.name}` : ent.name;
-      if (ent.isDirectory()) walk(abs, r);
+      if (ent.isDirectory() && !flat) walk(abs, r);
       else if (ent.isFile() && ent.name.endsWith(ext)) out.push(r);
     }
   };
@@ -59,4 +59,7 @@ function writeNew(abs, content) {
   fs.writeFileSync(abs, content, { encoding: 'utf8', flag: 'wx' });
 }
 
-module.exports = { Diag, sha256, hashFile, normalizeWs, posix, exists, listFiles, writeAtomic, writeNew };
+// Placeholder text written by hs init for anything a person has not reviewed yet (Vietnamese or English).
+const PLACEHOLDER_RE = /CHƯA XÁC NHẬN|UNREVIEWED/;
+
+module.exports = { PLACEHOLDER_RE, Diag, sha256, hashFile, normalizeWs, posix, exists, listFiles, writeAtomic, writeNew };

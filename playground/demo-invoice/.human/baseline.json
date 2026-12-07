@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "module": "app",
+  "H": {
+    "invoice.subtotal/1": {
+      "file": "human/invoice.hs",
+      "hash": "7c373058724f3737f6832b04ec63c5bf275af983552d651c682b4ad6e44fcbb2",
+      "logic": "403de0ac7baa79ccdb7be908339dbf62c2081476949665e14a6eba8d50a42ca1"
+    },
+    "invoice.withTax/2": {
+      "file": "human/invoice.hs",
+      "hash": "39937c35e10b7e85ee4c64b64e24bd311b5c199994e6f938e1f914bd585a1f03",
+      "logic": "a07d404f9b24988b7b4f55f1c6f85e07a3e3cf451c29a2be08f806842399ef65"
+    },
+    "invoice.formatVnd/1": {
+      "file": "human/invoice.hs",
+      "hash": "a8c5417bfa35e20e7fd3050cff8c85503d1b77239fecea62d23aa094dbf9e3e6",
+      "logic": "889eb2e8d4ddc2344be47565278a944592f4e17e6a926c6a28c43a6740c654a3"
+    }
+  },
+  "N": {
+    "invoice.subtotal/1": {
+      "file": "src/invoice.js",
+      "hash": "72f6a96dae800a1d498eb9773d054ed3fa30ee227cf22888f91e072ee64e37b0",
+      "logic": "72f6a96dae800a1d498eb9773d054ed3fa30ee227cf22888f91e072ee64e37b0"
+    },
+    "invoice.withTax/2": {
+      "file": "src/invoice.js",
+      "hash": "969f1f72810bc29af9120947e4766c73121812021f1611563d76df46871ad076",
+      "logic": "969f1f72810bc29af9120947e4766c73121812021f1611563d76df46871ad076"
+    },
+    "invoice.formatVnd/1": {
+      "file": "src/invoice.js",
+      "hash": "a62d315426b72e7d5b949fb5d6cf8c483f5f0aab81f4739cf45065bdf5ea0ad7",
+      "logic": "a62d315426b72e7d5b949fb5d6cf8c483f5f0aab81f4739cf45065bdf5ea0ad7"
+    }
+  }
+}

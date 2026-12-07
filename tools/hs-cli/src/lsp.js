@@ -1,6 +1,6 @@
 'use strict';
 
-// hs-lsp: Language Server Protocol server for HumanScript and the native Java side.
+// hs-lsp: Language Server Protocol server for HumanScript and the native side.
 // Transport: JSON-RPC 2.0 over stdio with Content-Length framing. No dependencies.
 // Features: go-to-definition (class and member, both directions), completion of known symbols,
 // hover (signature, counterpart, sync status), diagnostics (syntax, unreviewed intent, missing
@@ -11,15 +11,16 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL, fileURLToPath } = require('url');
 const { buildIndex, memberStatus } = require('./index');
-const { exists, posix } = require('./util');
-const { mirrorFile, shellText } = require('./project');
+const { PLACEHOLDER_RE, exists, posix } = require('./util');
+const { mirrorFile, classShellText } = require('./project');
 const { isBalanced } = require('./scan');
+const { hierarchyIssues, visibleMembers, knownReceiver, hasHierarchy } = require('./hierarchy');
 
 const VERSION = '0.1.0';
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 };
 const COMPLETION_KIND = { method: 2, field: 5, class: 7, keyword: 14 };
 const KEYWORDS = [
-  'class', 'interface', 'import', 'void', 'int', 'long', 'float', 'double',
+  'class', 'interface', 'abstract', 'override', 'extends', 'implements', 'impl', 'import', 'void', 'int', 'long', 'float', 'double',
   'boolean', 'String', 'Optional', 'List', 'Map', 'if', 'else', 'while', 'for', 'throws',
   'return', 'let', 'const', 'null', 'true', 'false',
 ];
@@ -46,10 +47,10 @@ const JAVA_KEYWORDS = ['abstract', 'assert', 'break', 'case', 'catch', 'class', 
   'this', 'throw', 'throws', 'transient', 'try', 'while', 'var', 'record', 'yield', 'sealed', 'permits', 'non-sealed',
   'module', 'requires', 'exports', 'opens', 'uses', 'provides', 'with', 'to', 'when', 'open', 'transitive',
   'true', 'false', 'null'];
-const HS_KEYWORDS = new Set([...JAVA_KEYWORDS, 'main', 'intent', 'let', 'func', 'function', 'purpose']);
+const HS_KEYWORDS = new Set([...JAVA_KEYWORDS, 'override', 'impl', 'main', 'intent', 'let', 'func', 'function', 'purpose']);
 const HS_TYPES = new Set(['boolean', 'byte', 'char', 'double', 'float', 'int', 'long', 'short', 'void', 'String', 'Object',
   'Optional', 'List', 'Map', 'Set']);
-const UNREVIEWED = 'CHƯA XÁC NHẬN';
+const UNREVIEWED_WORDS = ['CHƯA XÁC NHẬN', 'UNREVIEWED'];
 
 const isIdChar = (c) => /[A-Za-z0-9_]/.test(c);
 
@@ -90,6 +91,7 @@ function wordAt(text, off) {
 
 /** Length of a member's declaration header (text before its body or ';'). */
 function headerLen(member) {
+  if (member.declarationEnd !== undefined) return member.declarationEnd - member.start;
   const i = member.text.search(/[{;]/);
   return i < 0 ? member.text.length : i;
 }
@@ -162,9 +164,10 @@ function lexHumanScript(text, names) {
       i = stop;
       continue;
     }
-    if (text.startsWith(UNREVIEWED, i)) {
-      push(i, UNREVIEWED.length, 'decorator');
-      i += UNREVIEWED.length;
+    const word = UNREVIEWED_WORDS.find((w) => text.startsWith(w, i));
+    if (word) {
+      push(i, word.length, 'decorator');
+      i += word.length;
       continue;
     }
     if (c === '-' && text[i + 1] === '>') {
@@ -347,7 +350,7 @@ class Server {
       case 'textDocument/hover':
         return this.hover(p.textDocument.uri, p.position);
       case 'textDocument/completion':
-        return this.completion(p.textDocument.uri);
+        return this.completion(p.textDocument.uri, p.position);
       case 'textDocument/codeAction':
         return this.codeAction(p.textDocument.uri, p.context || {});
       case 'textDocument/semanticTokens/full':
@@ -386,8 +389,9 @@ class Server {
       index = null;
     }
     const text = overrides.has(rel) ? overrides.get(rel) : exists(abs) ? fs.readFileSync(abs, 'utf8') : null;
+    const src = index?.cfg.src;
     const side = index && index.cfg.human && rel.startsWith(`${index.cfg.human}/`) ? 'H'
-      : index && index.cfg.src && rel.startsWith(`${index.cfg.src}/`) ? 'N' : null;
+      : src && (src === '.' ? !rel.includes('/') && rel.endsWith(index.cfg.ext) : rel.startsWith(`${src}/`)) ? 'N' : null;
     return { root, rel, index, text, side, abs };
   }
 
@@ -411,6 +415,18 @@ class Server {
       if (m.file === ctx.rel && m.name === word && off >= m.start && off < m.start + headerLen(m)) return m;
     }
     return null;
+  }
+
+  scopedMembers(ctx, offset) {
+    const match = /\b([A-Za-z_]\w*)\s*\.\s*$/.exec(ctx.text.slice(0, offset));
+    if (!match || !ctx.side) return null;
+    const scan = ctx.index[ctx.side];
+    let owner = match[1];
+    if (owner === 'this' || owner === 'self' || owner === 'super') {
+      const type = [...scan.types.values()].find((t) => t.file === ctx.rel && offset >= t.start && offset < t.end);
+      owner = owner === 'super' ? type?.parents?.[0] : type?.name;
+    }
+    return knownReceiver(scan, owner) ? visibleMembers(scan, owner) : null;
   }
 
   /** Go to definition (Cmd+click, F12): stays on the same side as the cursor. */
@@ -449,6 +465,14 @@ class Server {
       }
       return out;
     }
+    const scoped = this.scopedMembers(ctx, w.start);
+    if (scoped) {
+      for (const m of scoped.filter((cand) => cand.name === w.word)) {
+        const t = ctx.index[target].members.get(m.key);
+        if (t) add(this.memberLocation(ctx, target, t));
+      }
+      return out;
+    }
     const t = ctx.index[target].types.get(w.word);
     if (t) add(this.locate(ctx, target, t.file, t.start, t.bodyOpen));
     for (const m of ctx.index[target].members.values()) {
@@ -464,7 +488,12 @@ class Server {
     const w = wordAt(ctx.text, off);
     if (!w) return null;
     let m = ctx.side ? this.memberAt(ctx.side, ctx, off, w.word) : null;
-    if (!m) {
+    const scoped = !m && this.scopedMembers(ctx, w.start);
+    if (scoped) {
+      const matches = scoped.filter((cand) => cand.name === w.word);
+      if (matches.length !== 1) return null;
+      [m] = matches;
+    } else if (!m) {
       for (const s of ['H', 'N']) {
         for (const cand of ctx.index[s].members.values()) if (cand.name === w.word && !m) m = cand;
       }
@@ -494,14 +523,14 @@ class Server {
       if (t) {
         const other = ctx.index[s === 'H' ? 'N' : 'H'].types.get(t.name);
         const purpose = (t.purpose || (other && other.purpose) || {}).text;
-        const value = [`**class ${t.name}** (${LABEL[s]}) — \`${t.file}\``, ...(purpose ? ['', `Mục đích: ${purpose}`] : [])].join('\n');
+        const value = [`**${t.hsHeader || `class ${t.name}`}** (${LABEL[s]}) — \`${t.file}\``, ...(purpose ? ['', `Mục đích: ${purpose}`] : [])].join('\n');
         return { contents: { kind: 'markdown', value } };
       }
     }
     return null;
   }
 
-  completion(uri) {
+  completion(uri, position) {
     const ctx = this.context(uri);
     if (!ctx || !ctx.index) return { isIncomplete: false, items: [] };
     const items = [];
@@ -511,8 +540,17 @@ class Server {
       seen.add(label);
       items.push({ label, kind, detail });
     };
+    const offset = position && ctx.text !== null ? offsetAt(ctx.text, position) : 0;
+    const prefix = /[A-Za-z_]\w*$/.exec((ctx.text || '').slice(0, offset))?.[0] || '';
+    const scoped = offset && this.scopedMembers(ctx, offset - prefix.length);
+    if (scoped) {
+      for (const m of scoped) push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, `${m.className} · ${m.header}`);
+      return { isIncomplete: false, items };
+    }
     for (const s of ['H', 'N']) {
-      for (const t of ctx.index[s].types.values()) push(t.name, COMPLETION_KIND.class, `${t.kind} (${LABEL[s]})`);
+      for (const t of ctx.index[s].types.values()) {
+        if (t.kind !== 'trait-impl') push(t.name, COMPLETION_KIND.class, `${t.kind} (${LABEL[s]})`);
+      }
       for (const m of ctx.index[s].members.values()) {
         push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, m.header);
       }
@@ -536,6 +574,13 @@ class Server {
         members.set(m.name, m.kind === 'field' ? 'property' : 'method');
       }
     }
+    for (const match of text.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)/g)) {
+      const [, receiver, name] = match;
+      const key = `${receiver}.${name}`;
+      if (memberKeys.has(key)) continue;
+      const offset = match.index + match[0].lastIndexOf(name);
+      if (this.scopedMembers(ctx, offset)?.some((m) => m.name === name)) memberKeys.add(key);
+    }
     return encodeTokens(text, lexHumanScript(text, { classes, members, memberKeys }));
   }
 
@@ -547,7 +592,7 @@ class Server {
       const data = d.data;
       if (!data || data.kind !== 'missing-class') continue;
       if (exists(path.join(ctx.root, data.targetFile))) continue;
-      const shell = shellText(ctx.index.cfg, data.targetFile, data.toSide, data.classKind, data.className);
+      const shell = classShellText(ctx.index.cfg, data.targetFile, data.toSide, data.classKind, data.className);
       const targetUri = this.uriFor(ctx.root, data.targetFile);
       actions.push({
         title: `Tạo class ${data.className} bên ${LABEL[data.toSide]} (${data.targetFile})`,
@@ -596,12 +641,20 @@ class Server {
     }
     if (!index.baseline) add(0, 0, SEVERITY.info, 'SYNC000', 'Chưa có baseline: chạy hs init để bắt đầu đồng bộ.');
 
+    for (const issue of hierarchyIssues(index.H, index.N, index.cfg.language)) {
+      const item = side === 'H' ? issue.h : issue.n;
+      if (item?.file === ctx.rel) {
+        const code = issue.reason.slice(0, 6);
+        add(item.start, item.bodyOpen ?? item.start + headerLen(item), SEVERITY.error, code, issue.reason.slice(7));
+      }
+    }
+
     for (const m of index[side].members.values()) {
       if (m.file !== ctx.rel) continue;
       const a = m.start;
       const b = m.start + headerLen(m);
-      if (side === 'H' && /CHƯA XÁC NHẬN/.test(m.text)) {
-        add(a, b, SEVERITY.info, 'SEM001', 'Mô tả chưa được duyệt: thay dòng CHƯA XÁC NHẬN bằng hành vi thật, rồi đồng bộ (hs sync a2b).');
+      if (side === 'H' && PLACEHOLDER_RE.test(m.text)) {
+        add(a, b, SEVERITY.info, 'SEM001', 'Mô tả chưa được duyệt (CHƯA XÁC NHẬN / UNREVIEWED): viết hành vi và purpose thật, rồi đồng bộ (hs sync a2b). Member còn dòng này sẽ không được gửi cho agent.');
       }
       const st = memberStatus(index, m.key);
       if (st === 'changed-both') add(a, b, SEVERITY.error, 'SYNC010', 'Xung đột: cả hai bên đã đổi member này. Chọn một bên rồi sync.');
@@ -615,7 +668,7 @@ class Server {
     }
 
     for (const t of index[side].types.values()) {
-      if (t.file !== ctx.rel || index[other].types.has(t.name)) continue;
+      if (t.file !== ctx.rel || index[other].types.has(t.name) || hasHierarchy(t)) continue;
       add(t.start, t.bodyOpen, SEVERITY.warning, 'SYNC005', `Class ${t.name} chưa có bên ${LABEL[other]}. Dùng quick fix để tạo, hoặc chạy hs sync.`, {
         kind: 'missing-class',
         className: t.name,

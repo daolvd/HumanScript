@@ -18,7 +18,7 @@ const FIXTURE_SRC = path.join(ROOT, 'examples', 'http-java', 'src');
 const PLACEHOLDER_RE = /^ {8}CHƯA XÁC NHẬN:[^\n]*$/m;
 
 function cli(args, env = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8', env: { ...process.env, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -46,6 +46,9 @@ function setup(t) {
 
 const read = (proj, rel) => fs.readFileSync(path.join(proj, rel), 'utf8');
 const write = (proj, rel, text) => fs.writeFileSync(path.join(proj, rel), text, 'utf8');
+/** Marks every purpose as reviewed, so a member counts as reviewed once its body is written too. */
+const reviewed = (text) => text.replace(/purpose\("CHƯA XÁC NHẬN:[^"]*"\)/g, 'purpose("Reviewed.")');
+
 const planId = (out) => /Plan ([0-9a-f]{16})/.exec(out)[1];
 
 function sync(proj, args, env) {
@@ -75,9 +78,123 @@ test('sync both with no edits is a no-op', (t) => {
   assert.match(r.out, /no changes/);
 });
 
+test('sync get and set use a top-level boolean and preserve manifest comments and line endings', (t) => {
+  const proj = setup(t);
+  const original = read(proj, 'human.manage');
+  assert.equal(sync(proj, ['get']).out, 'autosync: true\n');
+  const old = original.replace(/^autosync: true\n/m, '').replaceAll('\n', '\r\n');
+  write(proj, 'human.manage', old);
+  assert.equal(sync(proj, ['get']).out, 'autosync: false\n');
+  assert.equal(sync(proj, ['set', 'true']).code, 0);
+  assert.equal(read(proj, 'human.manage'), 'autosync: true\r\n' + old);
+  write(proj, 'human.manage', 'autosync: true  # project preference\r\n' + old);
+  assert.equal(sync(proj, ['set', 'false']).out, 'autosync: false\n');
+  assert.equal(read(proj, 'human.manage'), 'autosync: false  # project preference\r\n' + old);
+  assert.equal(sync(proj, ['set', 'auto']).code, 64);
+  write(proj, 'human.manage', 'autosync: "true"\r\n' + old);
+  const invalid = sync(proj, ['get']);
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.err, /declare autosync once at the top level as true or false/);
+});
+
+test('save sync obeys autosync, accepts metadata and recommends material changes for review', (t) => {
+  const proj = setup(t);
+  const native = 'src/GoogleService.java';
+  const baseline = '.human/baseline.json';
+  const initial = read(proj, baseline);
+  const original = read(proj, native);
+  write(proj, native, original.replace('String connect() {', 'String connect() {\n        // Explain the request.'));
+  assert.equal(sync(proj, ['set', 'false']).code, 0);
+  assert.equal(sync(proj, ['recommend', '--on-save', native]).out, '');
+  assert.equal(read(proj, baseline), initial);
+  const manual = sync(proj, ['recommend']);
+  assert.match(manual.out, /accept +b2a +GoogleService\.connect\/0/);
+  assert.match(manual.out, /hs sync both --apply --plan [0-9a-f]{16}\n/);
+  assert.equal(read(proj, baseline), initial);
+  const applied = sync(proj, ['both', '--apply', '--plan', planId(manual.out)]);
+  assert.equal(applied.code, 0, applied.err);
+  assert.notEqual(read(proj, baseline), initial);
+
+  write(proj, native, original.replace('String connect() {', 'String connect() {\n        // New explanation.'));
+  assert.equal(sync(proj, ['set', 'true']).code, 0);
+  assert.equal(sync(proj, ['recommend', '--on-save', 'other/GoogleService.java']).out, '');
+  const automatic = sync(proj, ['recommend', '--on-save', native]);
+  assert.equal(automatic.code, 0, automatic.err);
+  assert.match(automatic.out, /Auto sync recorded 1 comment or purpose change/);
+  assert.match(sync(proj, []).out, /no changes/);
+
+  const accepted = read(proj, baseline);
+  write(proj, native, read(proj, native).replace('"https://google.com"', '"https://example.com"'));
+  const material = sync(proj, ['recommend', '--on-save', native]);
+  assert.equal(material.code, 0, material.err);
+  assert.match(material.out, /render +b2a +GoogleService\.connect\/0/);
+  assert.equal(read(proj, baseline), accepted);
+});
+
+test('recommend uses the highest-priority provider and refuses invalid provider lists', (t) => {
+  const proj = setup(t);
+  const manifest = read(proj, 'human.manage');
+  write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('"https://google.com"', '"https://example.com"'));
+
+  write(proj, 'human.manage', `provider: [codex, claude, agy]\n${manifest}`);
+  const recommended = sync(proj, ['recommend']);
+  assert.equal(recommended.code, 0, recommended.err);
+  assert.match(recommended.out, /--provider codex\n/);
+
+  for (const invalid of ['[]', '[codex, codex]', '[codex, unknown]']) {
+    write(proj, 'human.manage', `provider: ${invalid}\n${manifest}`);
+    const rejected = sync(proj, ['recommend']);
+    assert.equal(rejected.code, 2);
+    assert.match(rejected.err, /provider must be an agent name or a list of distinct names/);
+  }
+});
+
+test('an unrecognized framework still supports native adoption and bidirectional sync', (t) => {
+  const proj = tmp(t);
+  fs.mkdirSync(path.join(proj, 'backend'));
+  write(proj, 'package.json', '{"dependencies":{"custom-framework":"1.0.0"}}');
+  write(proj, 'backend/service.js', 'function greet(name) { return name; }\n');
+  const init = cli(['init', '--dir', proj, '--doc-lang', 'en']);
+  assert.equal(init.code, 0, init.err);
+  assert.match(init.out, /JavaScript, source backend.*1 member\(s\) mapped/);
+  assert.match(init.out, /no framework detected; using the JavaScript adapter for normal sync/);
+
+  const human = 'human/service.hs';
+  const native = 'backend/service.js';
+  const key = 'service.greet/1';
+  const context = read(proj, 'project.context.md');
+  assert.match(context, /`human\/service\.hs` ↔ `backend\/service\.js`/);
+  assert.match(context, /`package\.json`/);
+  assert.doesNotMatch(context, /custom-framework/);
+  assert.deepEqual(JSON.parse(read(proj, '.human/maps.json'))[key], { human, native });
+
+  write(proj, human, read(proj, human)
+    .replace(/purpose\("UNREVIEWED:[^"]*"\)/g, 'purpose("Format a greeting.")')
+    .replace(/^ {8}UNREVIEWED:.*$/m, '        Return the name in uppercase.'));
+  const forward = sync(proj, ['a2b']);
+  assert.equal(forward.code, 0, forward.err);
+  assert.match(forward.out, /render\s+a2b\s+service\.greet\/1/);
+  const upper = 'function greet(name) { return name.toUpperCase(); }';
+  const applied = sync(proj, ['a2b', '--apply', '--plan', planId(forward.out), '--provider', 'mock'],
+    { HS_MOCK_RENDERS: mockFile(t, { [`a2b:${key}`]: upper }) });
+  assert.equal(applied.code, 0, applied.err);
+  assert.equal(read(proj, native).trim(), upper);
+
+  write(proj, native, 'function greet(name) { return name.toLowerCase(); }\n');
+  const reverse = sync(proj, ['b2a']);
+  assert.equal(reverse.code, 0, reverse.err);
+  assert.match(reverse.out, /render\s+b2a\s+service\.greet\/1/);
+  const reverseApplied = sync(proj, ['b2a', '--apply', '--plan', planId(reverse.out), '--provider', 'mock'], {
+    HS_MOCK_RENDERS: mockFile(t, { [`b2a:${key}`]: 'Any greet(Any name) {\n    Return the name in lowercase.\n}' }),
+  });
+  assert.equal(reverseApplied.code, 0, reverseApplied.err);
+  assert.match(read(proj, human), /Return the name in lowercase/);
+  assert.match(sync(proj, ['both']).out, /no changes/);
+});
+
 test('a2b: human edit is rendered into Java, built, run, and the baseline is updated', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const preview = sync(proj, ['a2b']);
   assert.equal(preview.code, 0, preview.err);
   assert.match(preview.out, /render\s+a2b\s+GoogleService\.connect\/0/);
@@ -94,7 +211,7 @@ test('a2b: human edit is rendered into Java, built, run, and the baseline is upd
 
 test('apply without a confirmed plan id writes nothing (exit 3)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const r = sync(proj, ['a2b', '--apply', '--provider', 'mock'], { HS_MOCK_RENDERS: mockFile(t, {}) });
   assert.equal(r.code, 3);
@@ -103,7 +220,7 @@ test('apply without a confirmed plan id writes nothing (exit 3)', (t) => {
 
 test('apply with a stale plan id is refused (exit 3)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const id = planId(sync(proj, ['a2b']).out);
   write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('-> http.get("https://google.com")', '-> http.get("https://google.com/")'));
   const r = sync(proj, ['a2b', '--apply', '--plan', id, '--provider', 'mock'], { HS_MOCK_RENDERS: mockFile(t, {}) });
@@ -142,7 +259,7 @@ test('a2b does not overwrite a native-only change (blocked, exit 5 on apply)', (
 
 test('changes on both sides are a conflict: preview exits 3 and nothing is written', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('return http.get("https://google.com");', 'return "ok";'));
   const human = read(proj, 'human/GoogleService.hs');
   const native = read(proj, 'src/GoogleService.java');
@@ -157,7 +274,7 @@ test('changes on both sides are a conflict: preview exits 3 and nothing is writt
 
 test('native build failure leaves every accepted file unchanged (exit 4)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const id = planId(sync(proj, ['a2b']).out);
   const map = mockFile(t, { 'a2b:GoogleService.connect/0': 'String connect() {\n    return undefinedSymbol;\n}' });
@@ -168,7 +285,7 @@ test('native build failure leaves every accepted file unchanged (exit 4)', (t) =
 
 test('provider output for the wrong member is rejected (GEN001, exit 2)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const id = planId(sync(proj, ['a2b']).out);
   const map = mockFile(t, { 'a2b:GoogleService.connect/0': 'String other() {\n    return "x";\n}' });
@@ -205,7 +322,7 @@ test('unknown direction, provider and missing agent are refused', (t) => {
   const proj = setup(t);
   assert.equal(sync(proj, ['sideways']).code, 64);
   assert.equal(cli(['sync', 'a2b', '--provider', 'nope', '--dir', proj]).code, 64);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
   const id = planId(sync(proj, ['a2b']).out);
   assert.equal(sync(proj, ['a2b', '--apply', '--plan', id]).code, 6, 'rendering without an agent');
 });
@@ -245,4 +362,242 @@ test('b2a: a new Java class creates its HumanScript file and gets its members', 
   assert.match(hs, /^class Extra \{$/m);
   assert.match(hs, /^    int one\(\) \{$/m);
   assert.match(sync(proj, ['both']).out, /no changes/);
+});
+
+// ---------- human.manage `sync:` decides the allowed directions ----------
+
+function setManifestSync(proj, value) {
+  const file = path.join(proj, 'human.manage');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /^    sync: BIDIRECTIONAL$/m);
+  fs.writeFileSync(file, text.replace(/^    sync: BIDIRECTIONAL$/m, `    sync: ${value}`));
+}
+
+test('sync FORWARD: a2b is allowed; b2a and both are refused with exit 6 and nothing is written', (t) => {
+  const proj = setup(t);
+  setManifestSync(proj, 'FORWARD');
+  for (const mode of ['b2a', 'both']) {
+    const r = cli(['sync', mode, '--dir', proj]);
+    assert.equal(r.code, 6, r.out + r.err);
+    assert.match(r.err, new RegExp(`hs sync ${mode} is not allowed: human.manage sync is FORWARD`));
+  }
+  const ok = cli(['sync', 'a2b', '--dir', proj]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.match(ok.out, /Plan [0-9a-f]{16} \(mode a2b\)/);
+});
+
+test('sync BIDIRECTIONAL: a2b, b2a and both are all allowed', (t) => {
+  const proj = setup(t);
+  for (const mode of ['a2b', 'b2a', 'both']) {
+    const r = cli(['sync', mode, '--dir', proj]);
+    assert.equal(r.code, 0, `${mode}: ${r.err}`);
+  }
+});
+
+test('sync without a direction uses what the manifest allows: a2b for FORWARD, both for BIDIRECTIONAL', (t) => {
+  const proj = setup(t);
+  assert.match(cli(['sync', '--dir', proj]).out, /\(mode both\)/);
+  setManifestSync(proj, 'FORWARD');
+  assert.match(cli(['sync', '--dir', proj]).out, /\(mode a2b\)/);
+});
+
+test('sync: an unknown value in human.manage is refused (exit 2) and names the allowed values', (t) => {
+  const proj = setup(t);
+  setManifestSync(proj, 'B2A');
+  const r = cli(['sync', 'both', '--dir', proj]);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /module field 'sync' must be FORWARD or BIDIRECTIONAL/);
+});
+
+test('sync FORWARD: a Java native edit is not synced back by a2b, and is named in the plan as blocked', (t) => {
+  const proj = setup(t);
+  setManifestSync(proj, 'FORWARD');
+  write(proj, 'src/Main.java', read(proj, 'src/Main.java').replace('return "ok";', 'return "ok!";'));
+  const r = cli(['sync', 'a2b', '--dir', proj]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /blocked/);
+  assert.match(r.out, /native-side change is not overwritten in a2b \(FORWARD\) mode/);
+  assert.match(read(proj, 'src/Main.java'), /return "ok!";/, 'native file is left as the user wrote it');
+});
+
+// ---------- smarter sync: accept without agent, placeholders, --prefer, verify, plan hints ----------
+
+/** A project whose GoogleService.connect member is reviewed and synced (baseline accepted). */
+function reviewedProject(t) {
+  const proj = setup(t);
+  const env = { HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return http.get("https://google.com");\n    }' }) };
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  const p = cli(['sync', 'a2b', '--dir', proj], env);
+  const a = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--dir', proj], env);
+  assert.equal(a.code, 0, a.err || a.out);
+  return { proj, env };
+}
+
+test('purpose-only edit in HumanScript is accepted without an agent (no --provider needed)', (t) => {
+  const { proj } = reviewedProject(t);
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(/purpose\("Reviewed\."\)\n(\s*-> http)/, 'purpose("Opens the Google page.")\n$1'));
+  const p = cli(['sync', 'both', '--dir', proj]);
+  assert.match(p.out, /accept\s+a2b\s+GoogleService\.connect\/0/);
+  const a = cli(['sync', 'both', '--apply', '--plan', planId(p.out), '--dir', proj]);
+  assert.equal(a.code, 0, a.err || a.out);
+  assert.match(a.out, /Baseline updated; no file was written/);
+  assert.match(cli(['sync', 'both', '--dir', proj]).out, /no changes/);
+});
+
+test('comment-only edit in native code is accepted without an agent', (t) => {
+  const { proj } = reviewedProject(t);
+  write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('return http.get("https://google.com");', 'return http.get("https://google.com"); // the page'));
+  const p = cli(['sync', 'both', '--dir', proj]);
+  assert.match(p.out, /accept\s+b2a\s+GoogleService\.connect\/0/);
+  assert.doesNotMatch(p.out, /render/);
+});
+
+test('a HumanScript member with an unreviewed purpose is blocked and never sent to the agent', (t) => {
+  const proj = setup(t);
+  // Body written, purpose still unreviewed.
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  const p = cli(['sync', 'a2b', '--dir', proj]);
+  assert.match(p.out, /blocked\s+a2b\s+GoogleService\.connect\/0/);
+  assert.match(p.out, /unreviewed/);
+});
+
+test('--prefer human resolves a conflict by rendering the human side; --prefer native the other way', (t) => {
+  const { proj, env } = reviewedProject(t);
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('-> http.get("https://google.com")', '-> http.get("https://google.com/a")'));
+  write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('"https://google.com"', '"https://google.com/b"'));
+  assert.equal(cli(['sync', 'both', '--dir', proj]).code, 3);
+  const h = cli(['sync', 'both', '--prefer', 'human', '--dir', proj]);
+  assert.equal(h.code, 0, h.err);
+  assert.match(h.out, /render\s+a2b\s+GoogleService\.connect\/0/);
+  assert.match(h.out, /--prefer human keeps the human side/);
+  assert.match(h.out, /--apply --plan [0-9a-f]{16} --prefer human/);
+  const n = cli(['sync', 'both', '--prefer', 'native', '--dir', proj]);
+  assert.match(n.out, /render\s+b2a\s+GoogleService\.connect\/0/);
+  assert.ok(env);
+});
+
+test('the second check rejects a translation that drops part of its source (GEN002) and writes nothing', (t) => {
+  const proj = setup(t);
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  const before = read(proj, 'src/GoogleService.java');
+  const env = {
+    HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return "x";\n    }' }),
+    HS_MOCK_VERIFY: mockFile(t, { 'a2b:GoogleService.connect/0': { match: false, issues: ['does not call http.get'] } }),
+  };
+  const p = cli(['sync', 'a2b', '--dir', proj], env);
+  const a = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--dir', proj], env);
+  assert.equal(a.code, 2, a.out);
+  assert.match(a.err, /GEN002[\s\S]*does not call http\.get/);
+  assert.equal(read(proj, 'src/GoogleService.java'), before);
+  // --no-verify skips the check; the native build and Main still run (a wrong render would fail there, exit 4).
+  const env2 = {
+    HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return http.get("https://google.com");\n    }' }),
+    HS_MOCK_VERIFY: env.HS_MOCK_VERIFY,
+  };
+  const b = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--no-verify', '--dir', proj], env2);
+  assert.equal(b.code, 0, b.err || b.out);
+  assert.match(b.out, /--- written src\/GoogleService\.java \(GoogleService\.connect\/0, a2b\)/);
+});
+
+test('applying with the plan id of another mode names the right command', (t) => {
+  const proj = setup(t);
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  const p = cli(['sync', 'both', '--dir', proj]);
+  const a = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--dir', proj]);
+  assert.equal(a.code, 3);
+  assert.match(a.err, new RegExp(`That id is the plan of mode both: run hs sync both --apply --plan ${planId(p.out)}`));
+});
+
+test('batched render and verify preserve ordering and per-member verdicts', (t) => {
+  const { renderMany, verifyMany } = require('../src/providers');
+  const map = mockFile(t, { 'a2b:A.f/0': 'int f() { return 1; }', 'a2b:A.g/0': 'int g() { return 2; }', 'a2b:A.h/0': null });
+  const verify = mockFile(t, { 'a2b:A.g/0': { match: false, issues: ['wrong'] } });
+  const old = { r: process.env.HS_MOCK_RENDERS, v: process.env.HS_MOCK_VERIFY };
+  process.env.HS_MOCK_RENDERS = map;
+  process.env.HS_MOCK_VERIFY = verify;
+  t.after(() => {
+    process.env.HS_MOCK_RENDERS = old.r || '';
+    process.env.HS_MOCK_VERIFY = old.v || '';
+  });
+  const reqs = ['f', 'g', 'h'].map((n) => ({ dir: 'a2b', key: `A.${n}/0`, sourceText: n, candidate: n }));
+  const r = renderMany('mock', reqs);
+  assert.deepEqual(r.map((x) => x.member), ['int f() { return 1; }', 'int g() { return 2; }', null]);
+  const v = verifyMany('mock', reqs);
+  assert.deepEqual(v.map((x) => x.match), [true, false, true]);
+  assert.deepEqual(v[1].issues, ['wrong']);
+});
+
+test('agent workers overlap, stay within the limit, and retain failures in input order', (t) => {
+  const { renderMany } = require('../src/providers');
+  const dir = tmp(t);
+  const trace = path.join(dir, 'trace');
+  fs.writeFileSync(trace, '');
+  fs.writeFileSync(path.join(dir, 'claude'), String.raw`#!/usr/bin/env node
+const fs = require('node:fs');
+const trace = process.env.HS_TEST_WORKER_TRACE;
+const input = fs.readFileSync(0, 'utf8');
+const id = /Member id: (A\.\w+\/0)/.exec(input)[1];
+const log = (event) => fs.appendFileSync(trace, event + ':' + id + '\n');
+log('start');
+async function finish() {
+  const awaitedEvent = {
+    'A.first/0': 'end:A.second/0',
+    'A.second/0': 'start:A.first/0',
+  }[id];
+  if (awaitedEvent) {
+    const deadline = Date.now() + 5000;
+    while (!fs.readFileSync(trace, 'utf8').includes(awaitedEvent)) {
+      if (Date.now() > deadline) process.exit(99);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+  log('end');
+  if (id === 'A.fail/0') process.exit(9);
+  console.log(JSON.stringify({ member: id, notes: [] }));
+}
+finish();
+`, { mode: 0o700 });
+  const changes = { PATH: `${dir}${path.delimiter}${process.env.PATH}`, HS_CONCURRENCY: '2', HS_TEST_WORKER_TRACE: trace };
+  const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, changes);
+  const reqs = ['first', 'second', 'fail', 'last'].map((name) => ({ dir: 'a2b', key: `A.${name}/0`, sourceText: name }));
+  const results = renderMany('claude', reqs);
+  assert.deepEqual(results.map(({ member, error }) => member || error?.code), ['A.first/0', 'A.second/0', 7, 'A.last/0'], JSON.stringify(results));
+  assert.match(results[2].error.message, /exit 9/);
+  let active = 0;
+  let peak = 0;
+  const events = fs.readFileSync(trace, 'utf8').trim().split('\n');
+  for (const event of events) {
+    active += event.startsWith('start:') ? 1 : -1;
+    peak = Math.max(peak, active);
+  }
+  assert.equal(events.length, 8);
+  assert.equal(active, 0);
+  assert.equal(peak, 2);
+  assert.ok(events.indexOf('end:A.second/0') < events.indexOf('end:A.first/0'));
+  for (const limit of ['0', '-1', '1.5', 'NaN', '33', '']) {
+    process.env.HS_CONCURRENCY = limit;
+    assert.throws(() => renderMany('claude', reqs), { exitCode: 64, message: /1 to 32/ });
+  }
+  assert.deepEqual(renderMany('claude', []), []);
+});
+
+test('hs status says where the project stands; hs skill update refreshes the skill copy', (t) => {
+  const proj = setup(t);
+  const s = cli(['status', '--dir', proj]);
+  assert.equal(s.code, 0, s.err);
+  assert.match(s.out, /sync BIDIRECTIONAL/);
+  assert.match(s.out, /unreviewed \(CHƯA XÁC NHẬN \/ UNREVIEWED\): \d+/);
+  const skill = path.join(proj, '.claude', 'skills', 'hs', 'SKILL.md');
+  assert.match(cli(['skill', 'update', '--dir', proj]).out, /up to date/);
+  fs.writeFileSync(skill, 'old\n');
+  assert.match(cli(['skill', 'update', '--dir', proj]).out, /updated .*\.bak/);
+  assert.equal(fs.readFileSync(`${skill}.bak`, 'utf8'), 'old\n');
+  assert.match(fs.readFileSync(skill, 'utf8'), /^name: hs$/m);
 });
