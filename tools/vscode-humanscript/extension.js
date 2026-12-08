@@ -24,6 +24,7 @@ function activate(context) {
     vscode.commands.registerCommand('humanscript.buildFixture', buildFixture),
     vscode.commands.registerCommand('humanscript.restartServer', restartServer),
     vscode.commands.registerCommand('humanscript.goToCounterpart', goToCounterpart),
+    vscode.commands.registerCommand('humanscript.sync.apply', manualSync),
     vscode.commands.registerCommand('humanscript.sync.get', getSync),
     vscode.commands.registerCommand('humanscript.sync.set', setSync),
     vscode.commands.registerCommand('humanscript.sync.recommend', recommendSync),
@@ -177,6 +178,53 @@ async function recommendSync() {
   const message = await syncCommand('recommend');
   if (message) output.show(true);
   return message;
+}
+
+async function manualSync() {
+  if (!vscode.workspace.isTrusted) return syncCommand('get');
+  const root = syncProjectRoot();
+  if (!root) return syncCommand('get');
+  const hasUnsavedFiles = () => vscode.workspace.textDocuments.some((doc) =>
+    doc.isDirty && doc.uri.scheme === 'file' && syncProjectRoot(doc) === root);
+  if (hasUnsavedFiles()) {
+    vscode.window.showWarningMessage('Save the project files before previewing HumanScript sync.');
+    return;
+  }
+
+  const preview = await run(hsCommand, ['sync', '--config', '--preview', '--json'], root);
+  let plan;
+  try {
+    if (preview.code !== 0 && preview.code !== 3) throw new Error(preview.stderr);
+    plan = JSON.parse(preview.stdout);
+    if (!Array.isArray(plan.providerOrder) || !plan.id) throw new Error('Invalid sync plan.');
+  } catch (error) {
+    output.appendLine(`HumanScript sync preview exited ${preview.code}\n${preview.stderr || error.message}`);
+    vscode.window.showErrorMessage('Could not preview HumanScript sync. See the HumanScript output.');
+    return;
+  }
+  const details = [plan.summary];
+  if (plan.providerOrder.length) details.push(`Providers in human.manage: ${plan.providerOrder.join(', ')}.`);
+  if (plan.missingProvider) details.push('Add a provider in human.manage and preview again.');
+  if (plan.projectBuild) details.push(`Apply authorizes offline ${plan.projectBuild} build and tests.`);
+  const options = { modal: true, detail: details.join('\n\n') };
+  if (!plan.count || plan.conflicts || plan.blocked || plan.missingProvider) {
+    await vscode.window.showInformationMessage('HumanScript sync plan', options);
+    return;
+  }
+  const apply = 'Apply';
+  if (await vscode.window.showInformationMessage('Review HumanScript sync', options, apply) !== apply) return;
+  if (hasUnsavedFiles()) {
+    vscode.window.showWarningMessage('Project files changed. Save and preview again.');
+    return;
+  }
+  const args = ['--config', '--apply', '--plan', plan.id];
+  if (plan.projectBuild) args.push('--allow-project-build');
+  const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Syncing HumanScript' },
+    () => syncCommand(plan.mode, args, { root }));
+  if (result) {
+    output.show(true);
+    vscode.window.showInformationMessage('HumanScript sync applied.');
+  }
 }
 
 function watchSyncSaves(context) {

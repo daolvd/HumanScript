@@ -17,6 +17,10 @@ Manager manifests follow same three-way policy, dependency resolution only after
 
 The accepted baseline changes only through an applied plan (or on-save acceptance). Preview writes nothing. A member removed on both sides is accepted without an agent. If the baseline had a native member, the native build must pass before its baseline entry is dropped. A member removed on one side is deleted on the other only with `--allow-delete`. An explicit `--prefer` naming the side that still has the member writes it back.
 
+## Manual sync
+
+Terminal `hs sync` and the IDE Sync actions use the provider priority and model pins in `human.manage`. `--config` explicitly selects the same manifest settings. A direct sync request in agent chat or `/hs sync` asks the skill to review and apply the plan in the same turn. The skill explicitly selects the provider for the current agent. All routes read the allowed direction from the manifest. Explicit reviews for conflicts, deletions, dependencies and project builds still apply. Preview never calls the provider, and applying a plan does not enable autosync.
+
 ## Opt-in forward sync before run
 
 `autosync: true` enables a forward plan before `hs run`. `hs autosync --true` authorizes the local provider list for this checkout and checks for pending changes immediately. The run applies the current forward plan through the same baseline, verification and native validation gates as manual apply. Conflict, stale plan, verification failure or native validation failure prevents launch. Native-only drift is reported. Reverse changes and deletes require manual review. `autosync: false` leaves sync as a separate command. On save, VS Code may accept comment and purpose edits which need neither an agent nor native validation. It displays a recommendation for behavioral changes.

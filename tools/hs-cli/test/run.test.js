@@ -85,6 +85,8 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(re
   const edit = (cwd, value) => fs.writeFileSync(path.join(cwd, 'human/Tool.hs'), `class Tool {\n    int one() {\n        return ${value}\n    }\n}\n`);
   configure(root, 'claude, codex, agy');
   configure(secondProject, 'codex');
+  assert.equal(cli(['sync', 'set', 'true']).status, 0);
+  assert.equal(cli(['sync', 'set', 'true'], secondProject).status, 0);
   edit(root, 2);
   edit(secondProject, 2);
   assert.equal(cli(['run']).status, 6);
@@ -180,6 +182,7 @@ function mockMap(root, map) {
 
 test('hs run with no changes runs directly and says no tokens were used', (t) => {
   const root = project(t);
+  assert.equal(hs(root, ['sync', 'set', 'true']).status, 0);
   const r = hs(root, ['run']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /no HumanScript changes: running the native code directly/);
@@ -188,6 +191,7 @@ test('hs run with no changes runs directly and says no tokens were used', (t) =>
 
 test('hs run with a HumanScript change and no provider stops before running', (t) => {
   const root = project(t);
+  assert.equal(hs(root, ['sync', 'set', 'true']).status, 0);
   fs.writeFileSync(path.join(root, 'human', 'Tool.hs'), 'class Tool {\n    int one() {\n        return 2\n    }\n}\n');
   const before = fs.readFileSync(path.join(root, 'src', 'Tool.java'), 'utf8');
   const r = hs(root, ['run', 'human/Tool.hs']);
@@ -196,7 +200,7 @@ test('hs run with a HumanScript change and no provider stops before running', (t
   assert.equal(fs.readFileSync(path.join(root, 'src', 'Tool.java'), 'utf8'), before, 'native must not change');
 });
 
-test('hs run --provider syncs the HumanScript change with the plan gate, then runs', (t) => {
+test('hs run --provider syncs once with the plan gate when autosync is off', (t) => {
   const root = project(t);
   fs.writeFileSync(path.join(root, 'human', 'Tool.hs'), 'class Tool {\n    int one() {\n        return 2\n    }\n}\n');
   const renders = mockMap(root, { 'a2b:Tool.one/0': 'int one() {\n    return 2;\n}' });
@@ -208,7 +212,7 @@ test('hs run --provider syncs the HumanScript change with the plan gate, then ru
   assert.match(r.stdout, /synced: applied 1 operation/);
   assert.match(fs.readFileSync(path.join(root, 'src', 'Tool.java'), 'utf8'), /return 2;/);
   const again = hs(root, ['run']);
-  assert.match(again.stdout, /no HumanScript changes/);
+  assert.match(again.stdout, /autosync is off/);
 });
 
 test('hs run stops with exit 3 on a conflict', (t) => {
@@ -222,6 +226,7 @@ test('hs run stops with exit 3 on a conflict', (t) => {
 
 test('hs run warns when only native changed, then runs the native code', (t) => {
   const root = project(t);
+  assert.equal(hs(root, ['sync', 'set', 'true']).status, 0);
   fs.writeFileSync(path.join(root, 'src', 'Tool.java'), 'class Tool {\n    int one() {\n        return 5;\n    }\n}\n');
   const r = hs(root, ['run']);
   assert.equal(r.status, 0, r.stderr);

@@ -341,3 +341,56 @@ This pass used the committed source and previous native debugger recordings. It 
 | VS Code debugger tests | `node --test tools/vscode-humanscript/test/debug.test.js` exited 0 with ten passes. |
 
 Only the removal handling, its CLI help, spec and tests are included from the pending code changes. The optional-purpose work and other draft edits are retained locally. No new production helpers. The sync tests used a mock translation provider and real Java validation. The IDE packages retain the build and runtime evidence from the preceding release checks.
+
+## On-demand sync and Rust verb detector workspace (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| CLI suite, attempts 1 and 2 | Exit 1 in both runs. Seven fixtures relied on the old enabled default. An explicit `hs run --provider` also skipped sync under the new default. Updated the opt-in fixtures and made the explicit provider request work for one run without enabling autosync. Logs `/tmp/hs-haiku-default-tests.log` and `/tmp/hs-haiku-default-tests-py312.log`. |
+| CLI suite, attempt 3 | `npm --prefix tools/hs-cli test` exited 0. 128 passed, with one skip because Godot was unavailable. Log `/tmp/hs-haiku-default-tests-final.log`. |
+| Haiku flags | Local Claude stub exited 0. Both translation and comparison passed `--model haiku` and disabled tools. No live provider requests or token usage measurements. |
+| Existing Rust demo | `hs autosync --false` and `hs sync --preview` exited 0. Plan `462191ad3315505c` shows `classifier.score/2` and `main.main/0` pending and Claude Haiku configured. The preview made no agent calls. |
+| Rust verb detector | `cargo new`, `hs init --target rust --offline`, `hs sync get`, and `cargo test --offline` exited 0. The scaffold compiled and contains zero tests. The first init reported that Cargo.lock was still missing. Cargo generated it on the next test run. |
+| IntelliJ IDEA 2025.3.2 | Opened `playground/verb-detector`. The window title showed `verb-detector – main.hs`. The IDE log recorded Cargo checks and successful HumanScript LSP initialization for the project. |
+| Kit and VS Code | `tools/validate_kit.py` exited 0 with Python 3.12 and the schema dependencies. The VS Code Extension Development Host reported `RESULT PASS` and exited 0. |
+
+Updated CLI initialization and run behavior, both READMEs, the manager spec, the sync skill and regression fixtures. The Rust workspace stays in the ignored playground. It contains the Cargo scaffold and project context for training a local bilingual verb model. There is no trained model, new generated patch, debugger trace or production helper in this pass.
+
+## Terminal and IDE sync provider routing (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| Installed CLI preview on `playground/verb-detector` | `hs sync --preview --json` and `hs sync --config --preview --json` each exited 0. Both showed plan `23867f22eb01e4d4` for `main.main/0`. The current Codex terminal selected `codex`. The configured route selected `claude (haiku)`. |
+| Installed CLI preview on `playground/demo-rust-verbs` | Both commands exited 0 and showed plan `462191ad3315505c` with the same provider split. Neither preview contacted an agent or wrote source files. |
+| CLI suite, first and final runs | `npm --prefix tools/hs-cli test` exited 0 both times with 128 passes and one skip because Godot was absent. The final run used provider stubs to verify the terminal and manifest model arguments on translation and comparison. Java processed the applied fixture. The rejected translation exited 2 and left the accepted baseline unchanged. Logs `/private/tmp/hs-sync-routing-cli.log` and `/private/tmp/hs-sync-routing-cli-final.log`. |
+| IntelliJ IDEA 2025.3.2, JDK 21 | `clean test buildPlugin verifyPluginStructure` and `unzip -tq` exited 0. HumanWorkflow smoke tests passed. [Local IntelliJ ZIP](tools/intellij-humanscript/build/distributions/humanscript-intellij-0.1.0.zip). Log `/private/tmp/hs-sync-routing-intellij.log`. |
+| VS Code | Extension Development Host registered the Sync command and exited 0. Debugger regression tests exited 0 with 10 passes. VSIX packaging and `unzip -tq` exited 0. Local VSIX `/private/tmp/humanscript-sync-routing.vsix`. Logs `/private/tmp/hs-sync-routing-vscode.log`, `/private/tmp/hs-sync-routing-vscode-debug.log`, and `/private/tmp/hs-sync-routing-vsix.log`. |
+| Kit and diff | `tools/validate_kit.py` with Python 3.12 and `git diff --check` exited 0. |
+
+Updated the CLI and sync diagnostics, IntelliJ and VS Code actions, regression tests, bilingual README and workflow guides, and agent skill. New production entry points are the CLI provider-selection helper and the VS Code manual Sync handler. This pass used provider stubs for Apply. Live provider conversion and interactive button clicks with the new packages remain unverified.
+
+## Agent skill and terminal sync defaults (2026-12-08)
+
+This entry supersedes the provider defaults described in the preceding report.
+
+| Check | Result |
+| --- | --- |
+| Installed terminal CLI on `playground/verb-detector` | `hs sync --preview --json` and `hs sync --config --preview --json` exited 0. Both selected Claude Haiku from `human.manage` for plan `23867f22eb01e4d4`. The first command inherited conflicting test agent and model environment variables. |
+| Agent skill on the same project | `hs skill update` exited 0 and refreshed both project copies with backups. The skill's equivalent CLI preview with `--provider codex` exited 0 and selected Codex's default. Adding `--model session-model` selected the specified model and exited 0. |
+| CLI suite with JDK 21 and Python 3.12 | `npm --prefix tools/hs-cli test` exited 0 with 128 passes and one skip because Godot was unavailable. Provider stubs verified manifest priority, an explicit skill model on translation and comparison, and a rejected translation (exit 2) that kept the baseline. The successful apply exercised native Java validation. Log `/private/tmp/hs-sync-entrypoints-cli.log`. |
+| Kit and diff | `tools/validate_kit.py` with Python 3.12 and `git diff --check` exited 0. |
+
+Updated CLI provider routing and diagnostics, the agent skill, regression tests, the English and Vietnamese README and workflow guides, and the CLI and IDE documentation. No new production helpers. The IDE actions already pass `--config`. This round exercised the installed CLI without calling a live provider or opening the IDEs.
+
+## Sync requests in agent chat (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| Installed skill | `hs skill update` in `playground/verb-detector` exited 0. Both the Claude and shared agent copies matched the canonical skill with `cmp` (exit 0). |
+| Installed CLI previews | `hs sync --preview --json`, `hs sync --config --preview --json`, and `hs sync --provider codex --preview --json` exited 0. Plan `23867f22eb01e4d4` contains one forward change, `main.main/0`. Shell and config selected Claude Haiku. The explicit skill selection used Codex's CLI default. |
+| CLI suite with JDK 21 and Python 3.12 | `npm --prefix tools/hs-cli test` exited 0. 128 passed and one was skipped because Godot was unavailable. Provider stubs covered translated Java with native validation, a verification rejection (exit 2), and the skill's explicit model on both calls. The terminal confirmation test covered cancel (1), stale plan (3), and apply (0). Log `/private/tmp/hs-sync-in-chat-cli.log`. |
+| Kit and diff | `tools/validate_kit.py` with Python 3.12 and `git diff --check` exited 0. |
+
+Updated the agent skill, bilingual README and workflow guides, and the sync and CLI specs. The skill now reviews and applies routine sync requests within one turn. Rendering and comparison use the selected provider CLI. This pass tested the CLI sequence with stubs and previewed the real Rust workspace. It made no live provider request and left the pending Rust change untouched. No new production helpers.
+
+The staged sync changes were tested separately from the local drafts before commit. The CLI suite exited 0 with 127 passes and one Godot skip. All 10 VS Code debugger tests and the kit validator exited 0. CLI log `/private/tmp/hs-sync-commit-cli.log`.

@@ -30,7 +30,7 @@ async function body() {
   const cmds = await vscode.commands.getCommands(true);
   assert.ok(cmds.includes('humanscript.validateKit'), 'validateKit not registered');
   assert.ok(cmds.includes('humanscript.buildFixture'), 'buildFixture not registered');
-  for (const action of ['get', 'set', 'recommend']) {
+  for (const action of ['apply', 'get', 'set', 'recommend']) {
     assert.ok(cmds.includes('humanscript.sync.' + action), `sync ${action} not registered`);
   }
   log('TEST commands registered');
@@ -141,8 +141,7 @@ async function body() {
     assert.ok(await editor.edit((b) => b.insert(new vscode.Position(1, 0), `    // ${comment}\n`)));
     assert.ok(await editor.document.save());
   };
-  assert.equal(await command('get'), 'autosync: true');
-  assert.equal(await command('set', false), 'autosync: false');
+  assert.equal(await command('get'), 'autosync: false');
   assert.match(fs.readFileSync(settingsFile, 'utf8'), /^autosync: false$/m);
   await saveComment('Manual sync');
   await new Promise((r) => setTimeout(r, 1200));

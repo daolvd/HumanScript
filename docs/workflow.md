@@ -35,7 +35,7 @@ hs sync a2b --apply --plan PLAN_ID
 hs run --require-current
 ```
 
-Use the ID printed in the preview. Apply reads the provider list in `human.manage`. You can override it for one apply with `--provider codex`, `--provider claude` or `--provider agy`. `hs sync` selects the configured direction and can ask for approval in an interactive terminal. `hs sync --preview --json` produces a read-only plan for scripts. Use `hs run human/Main.hs --require-current` to target a specific supported entry point.
+Use the ID printed in the preview. Terminal `hs sync` and **Sync HumanScript** in the IDE use the providers and models in `human.manage`. A direct sync request in chat or `/hs sync` asks the skill to review and apply the plan in the same turn. The skill selects the provider for the current agent and passes the session model when known. With no model override, the agent CLI uses its default. `--config` explicitly selects the same manifest settings as terminal `hs sync`. `hs sync --preview --json` prints a read-only plan. Use `hs run human/Main.hs --require-current` to target a specific supported entry point.
 
 For existing source, set `sync: BIDIRECTIONAL` in the selected module in the manifest and use `hs sync b2a --adopt`, then apply the same direction and flags with the preview ID. Review the generated behavior against native code and tests. Scan coverage depends on the adapter. Keep native-only declarations in the native tree.
 

@@ -85,7 +85,10 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 | --- | --- |
 | `hs status` | Show project state and suggested next steps |
 | `hs doctor` | Check tools and project files |
-| `hs sync` | Use the direction and provider order in `human.manage`. Review and apply in an interactive terminal. |
+| `hs sync` | Use the providers and models in `human.manage`. Review and apply in an interactive terminal. |
+| `/hs sync` (agent skill) | Review and apply the plan in the same turn. |
+| `hs sync --config` | Use the provider order and models in `human.manage`. Review and apply in an interactive terminal. |
+| **Sync HumanScript** (IntelliJ or VS Code) | Review and apply using the same provider configuration as `hs sync --config`. |
 | `hs sync a2b` | Preview HumanScript → native |
 | `hs sync b2a` | Preview native → HumanScript for a bidirectional project |
 | `hs sync b2a --adopt` | Include untouched method skeletons from `hs init` in the reverse preview |
@@ -123,18 +126,24 @@ HS_CODEGRAPH=1 hs sync a2b --apply --plan PLAN_ID --provider codex
 
 Replace `PLAN_ID` with the ID from the preview. The provider receives the changed member pair and bounded relevant context. CodeGraph helps resolve Java calls so the translator and the verification call can see related signatures. Use `codegraph sync` to refresh the local index and add `.codegraph/` to the project's `.gitignore`.
 
-### Sync before running
+### Sync on demand
 
 `hs init` includes these defaults in new manifests.
 
 ```yaml
-autosync: true
-provider: [codex, claude, agy]
+autosync: false
+provider: claude --model haiku
 ```
 
-Use `provider: [codex --model MODEL_ID, claude, agy]` to choose a model for Codex. `--mode` is also accepted as an alias. With no model specified, each provider uses its current default. Provider options are limited to model selection.
+| Where you sync | Provider and model |
+| --- | --- |
+| Ask the agent to sync or type `/hs sync` | The skill previews and applies an eligible plan in that turn. The CLI uses the same provider as the active agent and its model when known. |
+| Terminal with `hs sync` | Review the plan and confirm it to launch the external provider in `human.manage`. The example above selects Claude Haiku. |
+| IntelliJ or VS Code with **Sync HumanScript** | Uses the providers and models in `human.manage`. |
 
-To authorize automatic sync in this checkout, run `hs autosync --true` once in a terminal. It also checks pending changes. IntelliJ's **Sync & Run** approves the displayed plan for that run. Both flows check the translation and run native validation before launching. The next provider is tried if the current provider cannot complete the request. Conflicts, rejected translations and native validation failures stop the run.
+Use `hs sync --preview` for a read-only plan with zero agent calls. In a non-interactive terminal, apply the reviewed plan with `hs sync --apply --plan PLAN_ID`. `--config` explicitly selects the same manifest settings. A model pin applies to both translation and behavior comparison. An entry without a pin uses the provider CLI default. Run `hs skill update` in existing projects to refresh their copy of `/hs`.
+
+IntelliJ's **Sync & Run** approves the displayed plan for one run. In the CLI, `hs run --provider claude` explicitly requests sync for that run. Use `hs autosync --true` to authorize ongoing automatic sync in this checkout. Sync checks the translation and runs native validation before launching. If several providers are configured, the next one is tried when the current provider cannot complete the request. Conflicts, rejected translations and native validation failures stop the run.
 
 Use `hs autosync --false` to revoke local authorization and turn autosync off. `hs run --no-sync` uses the accepted native code for that CLI invocation. [Sync before run](spec/04-sync.md#opt-in-forward-sync-before-run)
 

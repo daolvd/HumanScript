@@ -44,9 +44,9 @@ function statusCommand(args, out) {
   if (conflicts.length) next.push(`resolve ${conflicts.length} conflict(s): hs sync both --prefer human (or native)`);
   if (blocked.length) next.push(`fix ${blocked.length} blocked change(s) (see the reasons above)`);
   if (!conflicts.length && !blocked.length) {
-    if (renders.length && !cfg.providers.length) next.push('set provider in human.manage');
     next.push(`hs sync${needsProjectBuild(plan, cfg) ? ' --allow-project-build' : ''} to review and confirm`);
   }
+    if (renders.length && !cfg.providers.length) next.push('set provider in human.manage to translate pending changes');
   out.write(`next: ${next.join('\n      ')}\n`);
   return 0;
 }

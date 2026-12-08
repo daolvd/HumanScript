@@ -12,6 +12,7 @@ A local VS Code extension that connects the HumanScript language server and sour
   - Diagnostics: unbalanced braces, unreviewed intent (`CHƯA XÁC NHẬN`), members changed on one side, conflicts, classes missing on the other side, and `PROJ001` when `human.manage` is broken.
   - Quick fix **Create class on the other side** for a class with no counterpart. It creates the mirror file with an empty class.
 - Command **HumanScript: Restart Language Server**.
+- The **Sync HumanScript** icon in a HumanScript editor opens a plan for review using the provider and model settings in `human.manage`, just like `hs sync` in a terminal.
 - Commands **HumanScript: Get Auto Sync**, **HumanScript: Set Auto Sync**, and **HumanScript: Recommend Sync** read or update `autosync` in `human.manage` or show the current plan. In a trusted workspace with autosync enabled, saving can record comment or `purpose` changes when the project has no pending unsaved edits. Behavioral edits surface a sync recommendation. Authorize provider calls with `/hs autosync --true` in the agent CLI or `hs autosync --true` in a terminal, and run `hs run` to sync before native execution.
 - Command **HumanScript: Validate Kit** runs `tools/validate_kit.py`.
 - Command **HumanScript: Build and Run Golden Fixture** compiles `examples/http-java/src` with `javac` into a temp directory, runs `Main`, and reports `HTTP fixture PASS`.

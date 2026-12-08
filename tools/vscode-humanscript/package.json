@@ -87,6 +87,11 @@
         "title": "HumanScript: Go to Counterpart (native <-> human)"
       },
       {
+        "command": "humanscript.sync.apply",
+        "title": "HumanScript: Sync",
+        "icon": "$(sync)"
+      },
+      {
         "command": "humanscript.sync.get",
         "title": "HumanScript: Get Auto Sync"
       },
@@ -289,6 +294,13 @@
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "humanscript.sync.apply",
+          "when": "editorLangId == humanscript",
+          "group": "navigation"
+        }
+      ],
       "view/title": [
         {
           "command": "humanscript.showSteps",

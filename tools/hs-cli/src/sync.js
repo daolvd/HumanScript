@@ -505,7 +505,9 @@ function applyLocked(root, cfg, mode, opts) {
     lang.checkStage?.(root);
   }
   if (work.some((o) => o.action === 'render') && !opts.provider) {
-    throw new Diag(6, 'rendering needs an agent: set provider in human.manage or pass --provider claude|codex|agy');
+    throw new Diag(6, opts.config
+      ? 'rendering needs a provider in human.manage'
+      : 'rendering needs a provider: set provider in human.manage or pass --provider NAME');
   }
 
   // Current text of every file in the plan scan (positions in ops refer to these texts).
@@ -521,7 +523,7 @@ function applyLocked(root, cfg, mode, opts) {
   const scanNative = plan.scans.N;
   const relatedSymbols = renders.length ? codeGraphLookup(root, cfg, scanNative) : undefined;
   const reqs = renders.map((op) => ({
-    model: cfg.providerModels?.[opts.provider],
+    model: opts.model === undefined ? cfg.providerModels?.[opts.provider] : opts.model,
     dir: op.dir, key: op.key, kind: op.sourceKind,
     sourceText: op.dir === 'a2b' ? lowerElseArrows(plan.scans.H.members.get(op.key)) : op.sourceText,
     targetText: op.adopt ? null : op.targetText, context: projectContext, purpose: op.purpose,
@@ -555,7 +557,7 @@ function applyLocked(root, cfg, mode, opts) {
     });
     if (bad.length) {
       throw new Diag(2, `GEN002 the translation does not match its source; nothing written:\n  ${bad.join('\n  ')}\n`
-        + 'Clarify the description or select a different model for the provider in human.manage.');
+        + 'Clarify the description or select a different model for the active provider.');
     }
     checkAgentResults(checks);
   }

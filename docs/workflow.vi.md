@@ -35,7 +35,7 @@ hs sync a2b --apply --plan PLAN_ID
 hs run --require-current
 ```
 
-Dùng ID hiện trong bản xem trước. Apply đọc danh sách provider trong `human.manage`. Có thể chọn riêng cho một lần chạy bằng `--provider codex`, `--provider claude` hoặc `--provider agy`. `hs sync` đọc chiều cấu hình và có thể hỏi duyệt trong terminal tương tác. `hs sync --preview --json` xuất plan chỉ đọc cho script. Dùng `hs run human/Main.hs --require-current` để chọn một điểm vào được hỗ trợ.
+Dùng ID hiện trong bản xem trước. Lệnh terminal `hs sync` và nút **Sync HumanScript** trong IDE dùng provider và model trong `human.manage`. Khi bạn nhắn agent đồng bộ hoặc gõ `/hs sync`, skill kiểm tra plan và áp dụng ngay trong lượt đó nếu đủ điều kiện. Skill chọn provider của agent hiện tại và truyền model của phiên nếu biết. Khi không truyền model, CLI của agent dùng mặc định. Cờ `--config` chọn cùng cấu hình trong manifest như lệnh terminal `hs sync`. `hs sync --preview --json` xuất plan chỉ đọc. Dùng `hs run human/Main.hs --require-current` để chọn một điểm vào được hỗ trợ.
 
 Với mã đã có, đặt `sync: BIDIRECTIONAL` trong module đã chọn của manifest, chạy `hs sync b2a --adopt`, rồi apply đúng chiều, cờ và ID vừa xem. Đọc lại nội dung sinh ra, đối chiếu với native và test. Phạm vi quét phụ thuộc adapter. Các khai báo chỉ hỗ trợ ở native tiếp tục nằm trong cây native.
 

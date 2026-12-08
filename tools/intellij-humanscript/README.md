@@ -10,9 +10,9 @@ The Project tree displays the `human/` folder next to `human.manage` with a pink
 
 Open a trusted HumanScript project and save `human/main.hs`. Click the Run triangle beside `main` or choose **Current File** in the toolbar and click **Run**. The HumanScript configuration invokes `hs run` for that file. A Rust project runs its Cargo binary. Maven and Gradle application launches use their native configuration.
 
-New projects have `autosync: true` and `provider: [codex, claude, agy]` in `human.manage`. If a saved edit needs translation and the checkout has no local agent grant, IntelliJ displays the affected members and provider order. Click **Sync & Run** to approve the displayed plan. The native run starts after the translation comparison and native validation pass. Cancel closes the plan. To authorize future autosyncs for this checkout, run `hs autosync --true` once.
+New projects have `autosync: false` and `provider: claude --model haiku` in `human.manage`. If a saved edit needs translation and the checkout has no local agent grant, IntelliJ displays the affected members and provider order. Click **Sync & Run** to approve the displayed plan. The native run starts after the translation comparison and native validation pass. Cancel closes the plan. To authorize future autosyncs for this checkout, run `hs autosync --true` once.
 
-The **Sync HumanScript** toolbar button opens a separate review using the sync direction in `human.manage`. In a bidirectional project this can also show native edits that should be synced back.
+The **Sync HumanScript** toolbar button opens a separate review using the sync direction, providers and model pins in `human.manage`, just like `hs sync` in a terminal. In a bidirectional project this can also show native edits that should be synced back.
 
 ## Sync and build
 

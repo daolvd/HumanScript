@@ -44,7 +44,7 @@ test('fresh project: creates the project files and nothing else', (t) => {
   assert.ok(fs.existsSync(path.join(proj, 'human', '.gitkeep')));
   const manifest = fs.readFileSync(path.join(proj, 'human.manage'), 'utf8');
   assert.match(manifest, /^project: shop-api$/m);
-  assert.match(manifest, /^autosync: true\nprovider: \[codex, claude, agy\]$/m);
+  assert.match(manifest, /^autosync: false\nprovider: claude --model haiku$/m);
   assert.deepEqual(fs.readdirSync(path.join(proj, 'src')), [], 'must not create native source');
   assert.deepEqual(
     listAll(proj).sort(),

@@ -83,7 +83,7 @@ const ADAPTERS = {
   claude(prompt, { model }) {
     // --tools "" disables every built-in tool: text in, text out.
     const args = ['-p', '--tools', '', '--output-format', 'text'];
-    // HS_CLAUDE_MODEL picks the model (e.g. claude-haiku-5-5); unset, Claude Code's default is used.
+    // Without a manifest pin, honor HS_CLAUDE_MODEL or let Claude Code choose its default.
     const selectedModel = model || process.env.HS_CLAUDE_MODEL;
     if (selectedModel) args.push('--model', selectedModel);
     return runAgent('claude', args, prompt);

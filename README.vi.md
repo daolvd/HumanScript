@@ -89,7 +89,7 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 - `hs init` cũng tạo `AGENTS.md`, `CLAUDE.md` và skill `hs` trong `.agents/skills/hs/` và `.claude/skills/hs/`. CLI giữ các bản đã có.
 - `hs init` tạo `human/` theo cấu trúc source đã chọn và giữ chữ ký được adapter hỗ trợ. Thân hàm bắt đầu với dòng `CHƯA XÁC NHẬN` hoặc `UNREVIEWED`. Constructor và các khai báo ngoài phạm vi adapter được ghi là `native-only`.
 - Mỗi thay đổi được so với **baseline đã chấp nhận** (`.human/baseline.json`). Cả hai phía cùng đổi một member là **conflict**, dừng lại, không có last-write-wins.
-- `hs sync` đọc chiều và thứ tự provider từ `human.manage`. **FORWARD** chọn `a2b`, **BIDIRECTIONAL** chọn `both`. Terminal tương tác hiện plan để duyệt rồi mới ghi. Dùng `hs sync --preview` để chỉ xem.
+- Lệnh terminal `hs sync` và nút **Sync HumanScript** trong IntelliJ hoặc VS Code dùng provider và model trong `human.manage`. Skill `/hs sync` dùng agent đang chạy skill. Cả ba đọc chiều từ manifest. **FORWARD** chọn `a2b`, **BIDIRECTIONAL** chọn `both`. Terminal tương tác và IDE đều hiện plan để duyệt trước khi ghi.
 - Preview chỉ đọc dữ liệu. Apply cần đúng **plan id** vừa xem và kiểm tra hash các file liên quan (CAS). Thay đổi mã native hoặc hợp đồng kế thừa phải qua bước kiểm tra native trên bản stage. Nếu kiểm tra lỗi, CLI giữ mã đã chấp nhận và thoát mã 4.
 - Xóa member cần `--allow-delete`.
 - Sửa chỉ comment hoặc `purpose` thì plan ghi `accept`: cập nhật baseline, **không gọi agent**.
@@ -135,18 +135,24 @@ HS_CODEGRAPH=1 hs sync a2b --apply --plan PLAN_ID --provider claude
 
 Thay `PLAN_ID` bằng ID từ bước preview. Khi dịch một hàm đã có bản Java, `hs` ưu tiên chữ ký của các hàm Java mà CodeGraph tìm thấy trong lời gọi của hàm đó. Mỗi chữ ký được lấy từ lần quét source hiện tại trong module. Ví dụ, khi dịch `GoogleService.connect`, bot có thể thấy `HttpService.get/1` dù lời gọi viết là `http.get(...)`. Dùng `codegraph sync` để cập nhật chỉ mục local và thêm `.codegraph/` vào `.gitignore` của dự án.
 
-## Đồng bộ trước khi chạy
+## Đồng bộ khi cần
 
 `hs init` ghi sẵn hai dòng này ở cấp ngoài cùng của `human.manage` mới.
 
 ```yaml
-autosync: true
-provider: [codex, claude, agy]
+autosync: false
+provider: claude --model haiku
 ```
 
-Thứ tự ưu tiên là Codex, Claude rồi agy. Có thể ghi một tên hoặc chọn model bằng `provider: [codex --model MODEL_ID, claude, agy]`. `--mode` là cách viết tương đương. Khi bỏ trống model, mỗi CLI dùng model mặc định hiện tại. Tùy chọn provider trong manifest chỉ dùng để chọn model.
+| Cách đồng bộ | Provider và model |
+| --- | --- |
+| Nhắn agent đồng bộ hoặc gõ `/hs sync` | Skill xem plan rồi áp dụng ngay trong lượt đó nếu đủ điều kiện. CLI dùng cùng provider với agent đang chạy và truyền model của phiên nếu biết. |
+| Gõ `hs sync` trong terminal | Xem và xác nhận plan để CLI gọi provider cấu hình trong `human.manage`. Cấu hình mẫu ở trên chọn Claude Haiku. |
+| Bấm **Sync HumanScript** trong IntelliJ hoặc VS Code | Dùng provider và model trong `human.manage`. |
 
-Trong IntelliJ, **Sync & Run** cấp quyền cho đúng plan đang hiện. Để tự đồng bộ trong các lần chạy sau, dùng `hs autosync --true` trong terminal hoặc `/hs autosync --true` trong agent đã nạp skill. Lần cấp quyền đầu kiểm tra cả thay đổi đang chờ. CLI đối chiếu bản dịch và kiểm tra native trước khi chạy. Provider kế tiếp được thử khi CLI trước không hoàn thành được yêu cầu. Xung đột, bản dịch sai ý định hoặc build lỗi sẽ dừng lệnh.
+Dùng `hs sync --preview` để xem plan mà không gọi agent. Trong terminal không tương tác, áp dụng plan đã duyệt bằng `hs sync --apply --plan PLAN_ID`. Cờ `--config` chọn cùng cấu hình trong manifest. Model ghi trong manifest được dùng cho cả lượt dịch và lượt đối chiếu hành vi. Provider không ghi model sẽ dùng mặc định của CLI tương ứng. Với project đã khởi tạo, dùng `hs skill update` để cập nhật bản skill `/hs` trong project.
+
+Trong IntelliJ, **Sync & Run** cấp quyền cho đúng plan đang hiện. Trên CLI, `hs run --provider claude` yêu cầu đồng bộ cho một lần chạy. Để bật lại đồng bộ tự động trong checkout này, dùng `hs autosync --true` hoặc `/hs autosync --true` trong agent đã nạp skill. CLI đối chiếu bản dịch và kiểm tra native trước khi chạy. Nếu cấu hình nhiều provider, CLI thử provider kế tiếp khi provider hiện tại không hoàn thành được yêu cầu. Xung đột, bản dịch sai ý định hoặc build lỗi sẽ dừng lệnh.
 
 `hs autosync --false` tắt chế độ và thu hồi quyền cục bộ. Trong VS Code, dùng **Get Auto Sync**, **Set Auto Sync** và **Recommend Sync**. Khi lưu file với autosync bật, extension tự ghi nhận thay đổi comment hoặc `purpose`. Thay đổi logic sẽ hiện plan để xem trước. `HS_CONCURRENCY` đặt số tiến trình dịch hoặc đối chiếu song song, từ 1 đến 32, mặc định 4.
 

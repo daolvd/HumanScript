@@ -50,7 +50,7 @@ public final class HumanSyncAction extends DumbAwareAction {
     private static void preview(Project project, VirtualFile root, List<String> direction, Runnable resumeRun) {
         var args = new ArrayList<>(List.of("sync"));
         args.addAll(direction);
-        args.addAll(List.of("--preview", "--json"));
+        args.addAll(List.of("--config", "--preview", "--json"));
         execute(project, root, args, 15_000, result -> review(project, root, result, resumeRun));
     }
 
@@ -90,7 +90,7 @@ public final class HumanSyncAction extends DumbAwareAction {
         if (plan.conflicts()) details.append("\n\nResolve the conflicts before applying.");
         if (plan.missingProvider()) details.append("\n\nAdd a provider in human.manage and preview again.");
         if (!plan.providerOrder().isEmpty()) {
-            details.append("\n\nProvider order: ").append(String.join(", ", plan.providerOrder()));
+            details.append("\n\nProviders in human.manage: ").append(String.join(", ", plan.providerOrder()));
             if (resumeRun != null) {
                 details.append("\n\nSync & Run sends the affected members and relevant context to an agent, then checks the translation.");
             }
@@ -102,7 +102,7 @@ public final class HumanSyncAction extends DumbAwareAction {
         String applyLabel = resumeRun == null ? "Apply" : "Sync & Run";
         if (!new SyncDialog(project, details.toString(), canApply ? applyLabel : null).showAndGet() || !canApply) return;
 
-        var args = new ArrayList<>(List.of("sync", plan.mode(), "--apply", "--plan", plan.id()));
+        var args = new ArrayList<>(List.of("sync", plan.mode(), "--config", "--apply", "--plan", plan.id()));
         if (plan.build() != null) args.add("--allow-project-build");
         execute(project, root, args, 0, applied -> {
             root.refresh(true, true);

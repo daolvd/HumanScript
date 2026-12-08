@@ -2,7 +2,7 @@
 
 // hs run: the one command to run a HumanScript project from a terminal or from Claude Code.
 // 1. Check for changes (no AI, no tokens): compare both sides with the accepted baseline.
-// 2. With autosync enabled, apply pending HumanScript changes with an authorized local provider
+// 2. With autosync enabled or a provider supplied for this run, apply pending HumanScript changes
 //    before running. A conflict or failed sync stops execution.
 // 3. Native build and run with the project's language adapter (javac, node, python3, cargo).
 // HumanScript itself is never executed.
@@ -20,12 +20,12 @@ const { previewPlan } = require('./sync');
 const RUN_USAGE = `Usage: hs run [file] [--provider NAME] [--no-sync] [--dir PATH] [-- program args...]
   hs run                  with autosync: true, sync if needed before running the manifest main
   hs run <file>           same, then run the native counterpart of human/X.hs (or src/X.<ext>)
-  --provider NAME         choose an agent for this run; use hs autosync --true for ongoing authorization
+  --provider NAME         authorize a sync with this agent for this run only
   --no-verify             skip the second agent check that each translation matches its description
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline
   --no-sync               run the current native code without checking HumanScript changes
   --require-current       stop if the native source and HumanScript need sync before running
-Changes are checked first and cost nothing. With no HumanScript changes, the program runs directly.
+Change checks run locally. If a sync is requested and there are no HumanScript changes, no agent is called.
 Languages: Java, JavaScript, TypeScript, Python, Rust, GDScript, C#, Swift (set by 'language' in human.manage).
 Swift apps with an SDK or framework are type-checked. Use Xcode to build and launch them.
 FastAPI and LangChain projects are syntax-checked. Run them in their native Python environment.
@@ -103,12 +103,12 @@ function runCommand(argv, out, err, root = process.cwd()) {
   const validateOnly = isJvmProject(cfg) || lang.validateOnly?.(cfg);
   if (validateOnly && opts.programArgs.length) throw new Diag(64, 'this project is validated by hs run; pass application arguments through the native launcher');
   const target = validateOnly && opts.file === null ? { rel: null } : resolveTarget(cfg, opts.file);
-  const auto = !opts.noSync && cfg.autosync;
+  const shouldSync = !opts.noSync && (cfg.autosync || opts.provider !== null);
   const native = target.rel && safeProjectPath(base, target.rel);
-  if (native && !exists(native) && !(auto && exists(safeProjectPath(base, mirrorFile(cfg, target.rel, 'N'))))) {
+  if (native && !exists(native) && !(shouldSync && exists(safeProjectPath(base, mirrorFile(cfg, target.rel, 'N'))))) {
     throw new Diag(2, `native counterpart ${target.rel} does not exist`);
   }
-  if (auto) syncForward(base, cfg, opts, out, validateOnly ? 'validating' : 'running');
+  if (shouldSync) syncForward(base, cfg, opts, out, validateOnly ? 'validating' : 'running');
   if (opts.requireCurrent) {
     const pending = previewPlan(base, cfg, 'a2b', {}).ops.filter((op) => op.action !== 'accept');
     if (pending.length) {
@@ -117,7 +117,7 @@ function runCommand(argv, out, err, root = process.cwd()) {
     }
   }
   if (native && !exists(native)) throw new Diag(2, `native counterpart ${target.rel} does not exist; check hs sync for unmapped changes`);
-  if (!cfg.autosync && !opts.noSync) out.write('autosync is off in human.manage; use hs sync to synchronize manually\n');
+  if (!shouldSync && !opts.noSync) out.write('autosync is off in human.manage; use hs sync to synchronize manually\n');
 
   const outDir = safeProjectPath(base, '.human/run');
   fs.rmSync(outDir, { recursive: true, force: true });

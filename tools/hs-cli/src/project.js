@@ -214,4 +214,4 @@ function readProjectContext(root) {
   return text.length > CONTEXT_LIMIT ? `${text.slice(0, CONTEXT_LIMIT)}\n[truncated]` : text;
 }
 
-module.exports = { checkRelPath, safeProjectPath, nativeFiles, parseManifest, loadProject, readSide, mirrorFile, classShellText, readProjectContext, CONTEXT_LIMIT };
+module.exports = { checkRelPath, safeProjectPath, nativeFiles, parseManifest, loadProject, readSide, mirrorFile, classShellText, readProjectContext, CONTEXT_LIMIT, MODEL_ID };

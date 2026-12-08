@@ -20,7 +20,7 @@ const FIXTURE_SRC = path.join(ROOT, 'examples', 'http-java', 'src');
 const PLACEHOLDER_RE = /^ {8}CHƯA XÁC NHẬN:[^\n]*$/m;
 
 function cli(args, env = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8', env: { ...process.env, HS_PROVIDER: '', HS_MODEL: '', CLAUDECODE: '', CODEX_THREAD_ID: '', ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -96,8 +96,8 @@ test('sync reports an obsolete arrow return before creating an apply plan', (t) 
 test('sync get and set use a top-level boolean and preserve manifest comments and line endings', (t) => {
   const proj = setup(t);
   const original = read(proj, 'human.manage');
-  assert.equal(sync(proj, ['get']).out, 'autosync: true\n');
-  const old = original.replace(/^autosync: true\n/m, '').replaceAll('\n', '\r\n');
+  assert.equal(sync(proj, ['get']).out, 'autosync: false\n');
+  const old = original.replace(/^autosync: false\n/m, '').replaceAll('\n', '\r\n');
   write(proj, 'human.manage', old);
   assert.equal(sync(proj, ['get']).out, 'autosync: false\n');
   assert.equal(sync(proj, ['set', 'true']).code, 0);
@@ -124,7 +124,7 @@ test('save sync obeys autosync, accepts metadata and recommends material changes
   assert.equal(read(proj, baseline), initial);
   const manual = sync(proj, ['recommend']);
   assert.match(manual.out, /accept +b2a +GoogleService\.connect\/0/);
-  assert.match(manual.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
+  assert.match(manual.out, /hs sync --config --apply --plan [0-9a-f]{16}\n/);
   assert.equal(read(proj, baseline), initial);
   const applied = sync(proj, ['both', '--apply', '--plan', planId(manual.out)]);
   assert.equal(applied.code, 0, applied.err);
@@ -155,7 +155,7 @@ test('recommend preserves manifest provider order and refuses invalid provider l
   const recommended = sync(proj, ['recommend']);
   assert.equal(recommended.code, 0, recommended.err);
   assert.match(recommended.out, /Provider order: codex \(test-model\), claude, agy \(test\/agy\)/);
-  assert.match(recommended.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
+  assert.match(recommended.out, /hs sync --config --apply --plan [0-9a-f]{16}\n/);
 
   for (const invalid of ['[]', '[codex, codex --model test-model]', '[codex, unknown]']) {
     write(proj, 'human.manage', `provider: ${invalid}\n${manifest}`);
@@ -188,7 +188,7 @@ process.exit(7);
 const fs = require('node:fs');
 const prompt = fs.readFileSync(0, 'utf8');
 const checking = prompt.startsWith('Check a translation');
-if (process.argv[process.argv.indexOf('--model') + 1] !== 'test-model'
+if (process.argv[process.argv.indexOf('--model') + 1] !== (process.env.HS_EXPECTED_MODEL || 'test-model')
     || process.argv[process.argv.indexOf('--sandbox') + 1] !== 'read-only') process.exit(7);
 fs.appendFileSync(process.env.HS_TEST_LOG, (checking ? 'verify' : 'render') + '\\n');
 const candidate = checking
@@ -196,7 +196,7 @@ const candidate = checking
   : { member: ${JSON.stringify(CONNECT_JAVA)}, notes: [] };
 fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(candidate));
 `, { mode: 0o700 });
-  const env = { PATH: bin + path.delimiter + process.env.PATH, HS_TEST_LOG: log, HS_CLAUDE_MODEL: '' };
+  const env = { PATH: bin + path.delimiter + process.env.PATH, HS_TEST_LOG: log, HS_CLAUDE_MODEL: '', HS_PROVIDER: 'codex', HS_MODEL: 'other-model', CODEX_THREAD_ID: 'test' };
   const manifest = read(proj, 'human.manage').replace(/^provider:.*\n/m, '');
   write(proj, 'human.manage', `provider: [claude, codex --mode test-model]\n${manifest}`);
   const human = 'human/GoogleService.hs';
@@ -209,11 +209,19 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(ca
   assert.match(preview.out, /Provider order: claude, codex \(test-model\)/);
   assert.match(preview.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
   assert.equal(fs.existsSync(log), false);
-  const json = sync(proj, ['--preview', '--json'], env);
+  const json = sync(proj, ['--config', '--preview', '--json'], env);
   assert.equal(json.code, 0, json.err);
   assert.deepEqual(JSON.parse(json.out).providerOrder, ['claude', 'codex (test-model)']);
   assert.equal(JSON.parse(json.out).id, planId(preview.out));
   assert.equal(fs.existsSync(log), false);
+  const terminal = sync(proj, ['--preview', '--json'], env);
+  assert.equal(terminal.code, 0, terminal.err);
+  assert.deepEqual(JSON.parse(terminal.out), JSON.parse(json.out));
+  const sessionDefault = sync(proj, ['--provider', 'codex', '--preview', '--json'], env);
+  assert.equal(sessionDefault.code, 0, sessionDefault.err);
+  assert.deepEqual(JSON.parse(sessionDefault.out).providerOrder, ['codex']);
+  assert.equal(sync(proj, ['--config', '--provider', 'codex'], env).code, 64);
+  assert.equal(sync(proj, ['--model', 'session-model'], env).code, 64);
   const apply = sync(proj, ['--apply', '--plan', planId(preview.out)], env);
   assert.equal(apply.code, 0, apply.err);
   assert.match(apply.out, /Trying codex[\s\S]*Provider: codex/);
@@ -222,13 +230,23 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(ca
 
   write(proj, 'human.manage', `provider: [codex --model test-model, claude]\n${manifest}`);
   write(proj, human, edited.replace('google.com', 'wrong.example'));
-  const review = sync(proj, ['--preview'], env);
+  const review = sync(proj, ['--config', '--preview'], env);
   const before = read(proj, baseline);
-  const rejected = sync(proj, ['--apply', '--plan', planId(review.out)], env);
+  const rejected = sync(proj, ['--config', '--apply', '--plan', planId(review.out)], env);
   assert.equal(rejected.code, 2, rejected.err);
   assert.match(rejected.err, /GEN002[\s\S]*wrong address/);
   assert.equal(fs.readFileSync(log, 'utf8'), 'claude\nrender\nverify\nrender\nverify\n');
   assert.equal(read(proj, baseline), before);
+
+  write(proj, human, edited.replace('Fetch the', 'Retrieve the'));
+  const skillProvider = ['--provider', 'codex', '--model', 'session-model'];
+  const skillPlan = sync(proj, [...skillProvider, '--preview'], env);
+  assert.equal(skillPlan.code, 0, skillPlan.err);
+  assert.match(skillPlan.out, /Provider order: codex \(session-model\)/);
+  const skillApply = sync(proj, [...skillProvider, '--apply', '--plan', planId(skillPlan.out)], { ...env, HS_EXPECTED_MODEL: 'session-model' });
+  assert.equal(skillApply.code, 0, skillApply.err);
+  assert.match(skillApply.out, /Provider: codex \(session-model\)/);
+  assert.equal(fs.readFileSync(log, 'utf8'), 'claude\nrender\nverify\nrender\nverify\nrender\nverify\n');
 });
 
 test('bare terminal sync confirms the displayed plan and refuses a changed manifest', async (t) => {

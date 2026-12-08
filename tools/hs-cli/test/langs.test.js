@@ -432,7 +432,7 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   fs.writeFileSync(human, initial.replace('interface Total extends Price', 'interface Total extends Alternate'));
   let preview = cli(['sync', 'both', '--dir', root]);
   assert.match(preview.out, /TGT001 hierarchy of Total differs/);
-  const blockedRun = cli(['run', '--dir', root]);
+  const blockedRun = cli(['run', '--provider', 'mock', '--dir', root]);
   assert.equal(blockedRun.code, 5, blockedRun.err || blockedRun.out);
   assert.match(blockedRun.err, /TGT001 hierarchy of Total differs/);
   let apply = cli(['sync', 'both', '--apply', '--plan', planId(preview.out), '--dir', root]);
