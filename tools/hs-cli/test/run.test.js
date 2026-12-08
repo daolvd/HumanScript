@@ -46,7 +46,7 @@ test('hs run only synchronizes before execution when autosync is true', (t) => {
   assert.doesNotMatch(requireCurrent.stdout, /RUN OK/);
   assert.equal(fs.readFileSync(native, 'utf8'), source);
   assert.equal(fs.readFileSync(baseline, 'utf8'), accepted);
-  assert.match(hs(root, ['sync']).stdout, /render +a2b +Tool\.one\/0/);
+  assert.match(hs(root, ['sync', '--preview']).stdout, /render +a2b +Tool\.one\/0/);
   assert.equal(hs(root, ['sync', 'set', 'true']).status, 0);
   const on = hs(root, ['run']);
   assert.equal(on.status, 6, on.stderr);
@@ -135,6 +135,23 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(re
   assert.equal(fs.readFileSync(invocationLog, 'utf8'), 'agy\nclaude\ncodex\ncodex\n');
   assert.match(cli(['run']).stdout, /^RUN OK 5$/m);
   assert.equal(fs.readFileSync(invocationLog, 'utf8'), 'agy\nclaude\ncodex\ncodex\n');
+});
+
+test('sync builds and publishes native code; only run launches the entry point', (t) => {
+  const root = project(t);
+  const message = 'launched only by run';
+  const renders = path.join(root, 'renders.json');
+  const member = `int one() { throw new IllegalStateException("${message}"); }`;
+  fs.writeFileSync(renders, JSON.stringify({ 'a2b:Tool.one/0': member }));
+  fs.writeFileSync(path.join(root, 'human/Tool.hs'), `class Tool {\n    int one() {\n        Throw an error saying "${message}".\n    }\n}\n`);
+  const synced = spawnSync(process.execPath, [BIN, 'sync', 'a2b', '--provider', 'mock'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, HS_MOCK_RENDERS: renders },
+  });
+  assert.equal(synced.status, 0, synced.stderr);
+  assert.ok(fs.readFileSync(path.join(root, 'src/Tool.java'), 'utf8').includes(member));
+  const ran = hs(root, ['run', '--require-current']);
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.match(ran.stderr, /IllegalStateException: launched only by run/);
 });
 
 test('hs run human/X.hs runs the native class of that file', (t) => {

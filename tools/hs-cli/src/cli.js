@@ -6,7 +6,6 @@
 // 64 is used for CLI usage errors (not in the spec's table).
 
 const path = require('path');
-const { createInterface } = require('node:readline');
 const { Diag, exists } = require('./util');
 const { init, USAGE: INIT_USAGE } = require('./init');
 const { runCommand, RUN_USAGE } = require('./run');
@@ -22,8 +21,7 @@ const SYNC_USAGE = `Usage: hs sync [direction] [--config | --provider NAME [--mo
   direction  a2b (a->b, human to native), b2a (b->a, native to human), both (a<>b).
              Shell note: quote a>b, or use a2b / b2a / both. The direction must be allowed by human.manage
              sync: (FORWARD: a2b only; BIDIRECTIONAL: all). Without a direction, the manifest's full set is used.
-  (default)  without a direction in a terminal, show the plan and ask before applying.
-             With a direction or outside a terminal, only show the plan.
+  (default)  synchronize immediately after checking for conflicts and policy blocks.
   --preview  show the plan without applying or asking for confirmation. Add --json for structured output.
   get / set  read or change autosync in human.manage. Manual sync is available in either mode.
   enable / disable   allow or revoke a local provider for automatic sync before hs run.
@@ -38,7 +36,7 @@ const SYNC_USAGE = `Usage: hs sync [direction] [--config | --provider NAME [--mo
   --prefer human|native   resolve conflicts (both sides changed a member) by keeping that side,
                           or write back a member that the other side removed.
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline.
-  --no-verify      skip the second agent check that the translation matches its source.
+  --no-verify     skip the separate provider check of each translation.
   Edits to comments or purpose only are accepted without an agent call. A HumanScript member that still
   has a CHƯA XÁC NHẬN / UNREVIEWED line is never used as forward translation input.
   Exit: 0 ok or no changes, 3 conflict/stale/plan mismatch, 5 blocked, 4 native build failed.
@@ -60,7 +58,7 @@ Run 'hs init --help' or 'hs sync --help' for options.
 `;
 
 function parseSyncArgs(args) {
-  const opts = { mode: null, dir: '.', provider: null, apply: false, planId: null, allowDelete: false, prefer: null, noVerify: false };
+  const opts = { mode: null, dir: '.', provider: null, apply: false, planId: null, allowDelete: false, prefer: null };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--apply') opts.apply = true;
@@ -70,7 +68,8 @@ function parseSyncArgs(args) {
     else if (arg === '--allow-project-build') opts.allowProjectBuild = true;
     else if (arg === '--allow-delete') opts.allowDelete = true;
     else if (arg === '--adopt') opts.adopt = true;
-    else if (arg === '--no-verify') opts.noVerify = true;
+    else if (arg === '--verify') opts.verify = true;
+    else if (arg === '--no-verify') opts.verify = false;
     else if (['--provider', '--model', '--plan', '--dir', '--prefer'].includes(arg)) {
       if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Diag(64, `hs sync: ${arg} requires a value`);
       const value = args[++i];
@@ -101,17 +100,6 @@ function parseSyncArgs(args) {
 function syncProviders(cfg, opts) {
   if (opts.provider) return [{ name: opts.provider, model: opts.model ?? null }];
   return cfg.providers.map((name) => ({ name, model: cfg.providerModels?.[name] ?? null }));
-}
-
-async function confirmPlan(input, out) {
-  const lines = createInterface({ input, terminal: false });
-  try {
-    out.write('Apply this plan? [y/N] ');
-    for await (const answer of lines) return /^y(es)?$/i.test(answer.trim());
-    return false;
-  } finally {
-    lines.close();
-  }
 }
 
 function applyWithProviders(root, cfg, mode, opts, providers, out) {
@@ -157,22 +145,20 @@ async function runSync(args, input, out, err) {
       })}\n`);
       return conflicts ? 3 : 0;
     }
-    out.write(`${summary}\n`);
+    if (opts.preview || conflicts || blocked) out.write(`${summary}\n`);
     if (conflicts) {
       err.write('conflicts present: resolve them before applying\n');
       return 3;
     }
-    if (!plan.ops.length || blocked) return 0;
+    if (!plan.ops.length) return 0;
+    if (blocked && !opts.preview) throw new Diag(5, 'sync blocked by project policy; accepted files unchanged');
+    if (blocked) return 0;
     if (providerOrder.length) out.write(`Provider order: ${providerOrder.join(', ')}.\n`);
-    const interactive = !opts.preview && !opts.mode && !opts.planId && input.isTTY && out.isTTY;
-    if (!interactive || (needsProvider && !providers.length) || (needsBuild && !opts.allowProjectBuild)) {
+    if (opts.preview) {
       writeApplyHint(plan, cfg, opts, out, { missingProvider: needsProvider && !providers.length });
       return 0;
     }
-    if (!await confirmPlan(input, out)) {
-      out.write('Cancelled. No files were changed.\n');
-      return 1;
-    }
+    if (needsBuild && !opts.allowProjectBuild) throw new Diag(5, 'project build requires --allow-project-build after review');
     opts.planId = plan.id;
   }
 

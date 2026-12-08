@@ -18,7 +18,8 @@ const CLI_DIR = path.resolve(__dirname, '..');
 const BIN = path.join(CLI_DIR, 'bin', 'hs.js');
 
 function cli(args, env = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const preview = args[0] === 'sync' && !args.includes('--apply') && !args.includes('--preview');
+  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : []), ...(preview ? ['--preview'] : [])], { encoding: 'utf8', env: { ...process.env, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 

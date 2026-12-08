@@ -21,7 +21,7 @@ const RUN_USAGE = `Usage: hs run [file] [--provider NAME] [--no-sync] [--dir PAT
   hs run                  with autosync: true, sync if needed before running the manifest main
   hs run <file>           same, then run the native counterpart of human/X.hs (or src/X.<ext>)
   --provider NAME         authorize a sync with this agent for this run only
-  --no-verify             skip the second agent check that each translation matches its description
+  --no-verify             skip the separate provider check during sync
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline
   --no-sync               run the current native code without checking HumanScript changes
   --require-current       stop if the native source and HumanScript need sync before running
@@ -33,7 +33,7 @@ Exit codes: 0 ok, 2 bad target, 3 conflict, 4 native build or program failed, 5 
 `;
 
 function parseRunArgs(argv) {
-  const opts = { file: null, dir: '.', programArgs: [], provider: null, noSync: false, noVerify: false };
+  const opts = { file: null, dir: '.', programArgs: [], provider: null, noSync: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') {
@@ -50,8 +50,8 @@ function parseRunArgs(argv) {
       }
     } else if (a === '--allow-project-build') {
       opts.allowProjectBuild = true;
-    } else if (a === '--no-verify') {
-      opts.noVerify = true;
+    } else if (a === '--verify' || a === '--no-verify') {
+      opts.verify = a === '--verify';
     } else if (a === '--no-sync') {
       opts.noSync = true;
     } else if (a === '--require-current') {

@@ -80,21 +80,19 @@ CLI chạy trên Node.js và dùng toolchain native của dự án. Các lệnh 
 tools/install.sh                 # npm link: cài lệnh `hs` (Node 18+)
 cd my-project
 hs init                          # tạo human.manage, human.rules và human/ (skeleton từ src/ nếu có)
-hs sync a2b                      # xem plan từ HumanScript sang native
-# Thay PLAN_ID bằng ID trong preview và chọn provider đã cài.
-hs sync a2b --apply --plan PLAN_ID --provider codex
+hs sync a2b --provider codex      # đồng bộ HumanScript sang native
 ```
 
 - **a** = HumanScript (`human/`), **b** = source native trong `human.manage`. `a2b` = a→b, `b2a` = b→a, `both` = a↔b. Trong shell hãy đặt `'a>b'` trong dấu nháy, hoặc dùng `a2b`/`b2a`.
 - `hs init` cũng tạo `AGENTS.md`, `CLAUDE.md` và skill `hs` trong `.agents/skills/hs/` và `.claude/skills/hs/`. CLI giữ các bản đã có.
 - `hs init` tạo `human/` theo cấu trúc source đã chọn và giữ chữ ký được adapter hỗ trợ. Thân hàm bắt đầu với dòng `CHƯA XÁC NHẬN` hoặc `UNREVIEWED`. Constructor và các khai báo ngoài phạm vi adapter được ghi là `native-only`.
 - Mỗi thay đổi được so với **baseline đã chấp nhận** (`.human/baseline.json`). Cả hai phía cùng đổi một member là **conflict**, dừng lại, không có last-write-wins.
-- Lệnh terminal `hs sync` và nút **Sync HumanScript** trong IntelliJ hoặc VS Code dùng provider và model trong `human.manage`. Skill `/hs sync` dùng agent đang chạy skill. Cả ba đọc chiều từ manifest. **FORWARD** chọn `a2b`, **BIDIRECTIONAL** chọn `both`. Terminal tương tác và IDE đều hiện plan để duyệt trước khi ghi.
-- Preview chỉ đọc dữ liệu. Apply cần đúng **plan id** vừa xem và kiểm tra hash các file liên quan (CAS). Thay đổi mã native hoặc hợp đồng kế thừa phải qua bước kiểm tra native trên bản stage. Nếu kiểm tra lỗi, CLI giữ mã đã chấp nhận và thoát mã 4.
+- Lệnh terminal `hs sync` và nút **Sync HumanScript** trong IntelliJ hoặc VS Code dùng provider và model trong `human.manage`. Skill `/hs sync` dùng agent đang chạy skill. Cả ba đọc chiều từ manifest. **FORWARD** chọn `a2b`, **BIDIRECTIONAL** chọn `both`. Lệnh terminal và skill đồng bộ trực tiếp. IDE hiển thị thay đổi để duyệt trước khi ghi.
+- Dùng `hs sync --preview` để xem các thay đổi đang chờ. Khi ghi, CLI kiểm tra lại hash các file liên quan (CAS). Thay đổi mã native hoặc hợp đồng kế thừa phải qua bước kiểm tra native trên bản stage. Nếu kiểm tra lỗi, CLI giữ mã đã chấp nhận và thoát mã 4.
 - Xóa member cần `--allow-delete`.
 - Sửa chỉ comment hoặc `purpose` thì plan ghi `accept`: cập nhật baseline, **không gọi agent**.
 - Chiều `a2b` chặn member HumanScript còn dòng `CHƯA XÁC NHẬN` / `UNREVIEWED` trong thân hàm.
-- Sau mỗi bản dịch, một lần gọi agent thứ hai **đối chiếu bản dịch với mô tả** (GEN002 nếu lệch, không ghi gì). Bỏ qua bằng `--no-verify`. Kết quả apply in ra từng member đã ghi.
+- Sync gọi provider hai lượt cho mỗi member cần dịch. Lượt đầu dịch, lượt sau đối chiếu với nguồn. Sync kiểm tra build native trên bản tạm trước khi ghi. Dùng `hs run` để chạy ứng dụng. Lỗi GEN002 chặn ghi file. Kết quả apply in ra từng member đã ghi.
 - Xung đột: `--prefer human` hoặc `--prefer native` để chọn bên giữ lại.
 - Agent chạy song song (`HS_CONCURRENCY`, mặc định 4).
 - `hs status`: tình trạng project và lệnh tiếp theo. `hs skill update`: cập nhật bản copy skill trong project.

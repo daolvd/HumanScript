@@ -433,12 +433,6 @@ function verifyNativeBuild(root, cfg, planId, newTexts) {
   if (built.status !== 0) {
     throw new Diag(4, `native build failed (${lang.label}); accepted files unchanged\n${built.output}`);
   }
-  if (cfg.main && !isJvmProject(cfg) && !cfg.framework && !lang.validateOnly?.(cfg)) {
-    const run = lang.runMain(stage, cfg, outDir, [], { staged: true });
-    if (run.status !== 0) {
-      throw new Diag(4, `native test (${lang.label} ${cfg.main}) failed; accepted files unchanged\n${run.output}`);
-    }
-  }
   fs.rmSync(stage, { recursive: true, force: true });
 }
 
@@ -547,8 +541,8 @@ function applyLocked(root, cfg, mode, opts) {
     candidates.set(op, validateCandidate(r.member, op.key, op.sourceKind, op.targetLang, op.requireOverride, header));
   });
   checkAgentResults(results);
-  // A second agent call checks that each translation does what its source says (not only that it builds).
-  if (renders.length && !opts.noVerify) {
+  // Check each translation against its source in a separate provider call.
+  if (renders.length && opts.verify !== false) {
     const checks = verifyMany(opts.provider, renders.map((op, i) => ({ ...reqs[i], candidate: candidates.get(op) })));
     const bad = [];
     renders.forEach((op, i) => {

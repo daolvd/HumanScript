@@ -19,7 +19,7 @@ The accepted baseline changes only through an applied plan (or on-save acceptanc
 
 ## Manual sync
 
-Terminal `hs sync` and the IDE Sync actions use the provider priority and model pins in `human.manage`. `--config` explicitly selects the same manifest settings. A direct sync request in agent chat or `/hs sync` asks the skill to review and apply the plan in the same turn. The skill explicitly selects the provider for the current agent. All routes read the allowed direction from the manifest. Explicit reviews for conflicts, deletions, dependencies and project builds still apply. Preview never calls the provider, and applying a plan does not enable autosync.
+Terminal `hs sync` and the IDE Sync actions use the provider priority and model pins in `human.manage`. `--config` explicitly selects the same manifest settings. A direct sync request in agent chat or `/hs sync` runs sync directly via the skill. The skill explicitly selects the provider for the current agent. All routes read the allowed direction from the manifest. Explicit reviews for conflicts, deletions, dependencies and project builds still apply. Preview never calls the provider, and applying a plan does not enable autosync. For each member that needs translation, sync calls the provider to translate it and makes a separate call to check the translation against the source. `--no-verify` skips the comparison. Staged native validation includes the configured build and test tasks. Application entry points launch through Run.
 
 ## Opt-in forward sync before run
 

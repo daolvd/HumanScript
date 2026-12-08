@@ -81,13 +81,13 @@ File này do \`hs init\` tạo. Mọi agent (Claude Code, Codex, agy) làm việ
 ## Quy tắc
 1. Đồng bộ và chạy bằng CLI \`hs\`: \`hs sync a2b|b2a|both\`, \`hs run\`. Không viết lại logic đồng bộ, không tạo file shell hay batch cho việc này.
 2. Chiều đồng bộ theo \`sync:\` trong \`human.manage\`: FORWARD chỉ cho \`a2b\`; BIDIRECTIONAL cho \`a2b\`, \`b2a\`, \`both\`. Không chạy chiều manifest không cho phép.
-3. Xem preview trước (không có \`--apply\`) và báo đúng plan id. Chỉ áp dụng khi người dùng yêu cầu rõ.
+3. Lệnh sync thực hiện đồng bộ ngay khi được yêu cầu. Dùng \`--preview\` khi chỉ cần xem trước.
 4. Dòng \`CHƯA XÁC NHẬN\` là mô tả chưa được người duyệt. Không tự điền hành vi thay người dùng. Nếu được yêu cầu điền, báo lại đã điền gì.
 5. Khi mô tả mơ hồ, hỏi người dùng. Không tự đoán ý định. Lỗi mơ hồ là lỗi ở source, không tự sửa.
 6. Xung đột (cả hai phía cùng đổi một member) không tự giải quyết. Hiện cả hai bên và hỏi người dùng giữ bên nào.
 7. Không đưa bí mật, API key, token hay dữ liệu cá nhân vào repo, vào \`project.context.md\`, hay vào prompt gửi agent. \`hs sync\` gửi member đang dịch và \`project.context.md\` cho nhà cung cấp agent.
 8. Không gọi mạng thật trong test. Không thêm dependency mới khi chưa được duyệt.
-9. Báo kết quả bằng output thật của lệnh: exit code, plan id, file đã đổi. Không nói là đã đồng bộ khi chưa thấy output.
+9. Báo kết quả thực tế của lệnh: exit code, file đã đổi và lỗi nếu có. Không nói là đã đồng bộ khi chưa thấy output.
 10. Không commit \`.human/journal/\` và \`.human/stage/\` (cục bộ). \`.human/baseline.json\` và \`.human/maps.json\` nên commit.
 `;
 }
@@ -141,13 +141,13 @@ Created by \`hs init\`. Every agent (Claude Code, Codex, agy) working in this pr
 ## Rules
 1. Sync and run only through the \`hs\` CLI: \`hs sync a2b|b2a|both\`, \`hs run\`, \`hs status\`. Do not rewrite the sync logic and do not create shell or batch files for it.
 2. The direction must be allowed by \`sync:\` in \`human.manage\` (FORWARD allows only a2b; BIDIRECTIONAL allows a2b, b2a and both).
-3. Always preview first (no \`--apply\`) and report the plan id. Apply only when the user asks.
+3. A sync request applies immediately. Use \`--preview\` when only a preview is requested.
 4. A line marked \`UNREVIEWED\` is not approved. Do not fill in behavior on the user's behalf.
 5. When a description is ambiguous, ask the user. Do not guess intent.
 6. Both sides changed the same member is a conflict. Do not resolve it yourself: show both sides and ask which one to keep (then \`--prefer human|native\`).
 7. Do not put secrets, API keys, tokens or personal data in the repo, in \`project.context.md\`, or in prompts sent to an agent. \`hs sync\` sends the member being translated and \`project.context.md\` to the agent provider.
 8. No real network calls in tests. Do not add dependencies without approval.
-9. Report results from the real command output: exit code, plan id, files changed. Do not say a sync succeeded without seeing its output.
+9. Report the actual command result: exit code, changed files and any blocker. Do not say a sync succeeded without seeing its output.
 10. Do not commit \`.human/journal/\` or \`.human/stage/\` (local). \`.human/baseline.json\` and \`.human/maps.json\` should be committed.
 `;
 }

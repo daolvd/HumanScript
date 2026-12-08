@@ -74,9 +74,7 @@ Install Node.js 18 or later and the toolchain for your native project. From this
 cd my-project
 hs init --dry-run
 hs init
-hs sync a2b
-# Replace PLAN_ID with the ID in the preview and choose a provider you have installed.
-hs sync a2b --apply --plan PLAN_ID --provider codex
+hs sync a2b --provider codex
 ```
 
 `hs init` detects the language, source root and build, then writes `human.manage`, `human.rules`, project context and agent instructions. For an existing project, it also creates `.hs` skeletons from supported native signatures. Replace `CHƯA XÁC NHẬN` or `UNREVIEWED` in a function body with the intended behavior before syncing that function. For an English project scaffold, use `hs init --doc-lang en`. [CLI and storage](spec/11-cli-and-api.md) · [Agent skill](skills/hs/SKILL.md)
@@ -85,20 +83,21 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 | --- | --- |
 | `hs status` | Show project state and suggested next steps |
 | `hs doctor` | Check tools and project files |
-| `hs sync` | Use the providers and models in `human.manage`. Review and apply in an interactive terminal. |
-| `/hs sync` (agent skill) | Review and apply the plan in the same turn. |
-| `hs sync --config` | Use the provider order and models in `human.manage`. Review and apply in an interactive terminal. |
+| `hs sync` | Sync directly using the providers and models in `human.manage`. |
+| `/hs sync` (agent skill) | Sync directly using the current agent's provider. |
+| `hs sync --config` | Sync directly using the provider order and models in `human.manage`. |
 | **Sync HumanScript** (IntelliJ or VS Code) | Review and apply using the same provider configuration as `hs sync --config`. |
-| `hs sync a2b` | Preview HumanScript → native |
-| `hs sync b2a` | Preview native → HumanScript for a bidirectional project |
-| `hs sync b2a --adopt` | Include untouched method skeletons from `hs init` in the reverse preview |
-| `hs sync both` | Preview changes from both sides of a bidirectional project |
+| `hs sync a2b` | Sync HumanScript → native |
+| `hs sync b2a` | Sync native → HumanScript in a bidirectional project |
+| `hs sync b2a --adopt` | Include untouched method skeletons from `hs init` in reverse sync |
+| `hs sync both` | Sync both sides of a bidirectional project |
+| `hs sync --preview` | Show pending changes without applying them |
 | `hs run` | Validate or launch the native project according to its adapter |
 | `hs skill update` | Refresh the project's copy of the HumanScript agent skill |
 
 The accepted baseline lives in `.human/baseline.json`. Keep it and `.human/maps.json` with the project. `human.manage` selects the sync direction. `FORWARD` allows only `a2b`, while `BIDIRECTIONAL` allows both directions. The CLI surfaces competing edits to a member as a conflict. A metadata-only change can update the baseline without a provider call. A function's `purpose` is optional context.
 
-During apply, a second provider call checks the translation by default. If it reports `GEN002`, read the affected member and the reason for rejection in the CLI output. Exit code 2 covers translation and parse errors, 3 covers conflicts and stale plans, 4 covers native build or test failures, and 7 covers provider or I/O failures. A rejected apply leaves the accepted artifacts in place. [CLI exit codes](spec/11-cli-and-api.md) · [Security and testing](spec/10-testing-security.md)
+Sync calls the provider to translate each changed member, then makes a separate call to check the translation against its source. It validates the staged native build before writing. Use `hs run` to launch the application. If it reports `GEN002`, read the affected member and the reason for rejection in the CLI output. Exit code 2 covers translation and parse errors, 3 covers conflicts and stale plans, 4 covers native build or test failures, and 7 covers provider or I/O failures. A rejected apply leaves the accepted artifacts in place. [CLI exit codes](spec/11-cli-and-api.md) · [Security and testing](spec/10-testing-security.md)
 
 ### Adopt an existing native project
 

@@ -15,6 +15,6 @@ Locate HumanScript kit root; read AGENTS.md and spec/00-decisions.md. Read these
 5. Stage and validate; compare workspace revision before commit; journal publication and update baseline last. Report both sides and unresolved conflicts.
 
 ## Output
-Sync plan, per-symbol changes, conflicts, mapping/lock updates, validation evidence.
+Per-symbol changes, conflicts, mapping or lock updates, and validation evidence.
 
 Report changed files, diagnostics, actual commands/results, assumptions and unsupported checks. Never claim execution or successful validation without evidence. Stop on unapproved behavior change or unresolved material ambiguity.

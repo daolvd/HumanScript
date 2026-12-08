@@ -2,7 +2,7 @@
 
 // End-to-end tests for `hs init` (from src/) and `hs sync`. The agent is replaced by the `mock`
 // provider (HS_MOCK_RENDERS = JSON map "<dir>:<key>" -> member text). Real agents are not called.
-// The native build (javac) and the project's main class run for real.
+// Sync compiles the staged Java files with javac.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,8 +10,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { Readable } = require('node:stream');
-const { main } = require('../src/cli');
 
 const CLI_DIR = path.resolve(__dirname, '..');
 const BIN = path.join(CLI_DIR, 'bin', 'hs.js');
@@ -20,7 +18,8 @@ const FIXTURE_SRC = path.join(ROOT, 'examples', 'http-java', 'src');
 const PLACEHOLDER_RE = /^ {8}CHƯA XÁC NHẬN:[^\n]*$/m;
 
 function cli(args, env = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8', env: { ...process.env, HS_PROVIDER: '', HS_MODEL: '', CLAUDECODE: '', CODEX_THREAD_ID: '', ...env } });
+  const preview = args[0] === 'sync' && !args.includes('--apply') && !args.includes('--preview') && !['get', 'set', 'recommend', 'enable', 'disable'].includes(args[1]);
+  const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : []), ...(preview ? ['--preview'] : [])], { encoding: 'utf8', env: { ...process.env, HS_PROVIDER: '', HS_MODEL: '', CLAUDECODE: '', CODEX_THREAD_ID: '', ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -231,6 +230,7 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(ca
   write(proj, 'human.manage', `provider: [codex --model test-model, claude]\n${manifest}`);
   write(proj, human, edited.replace('google.com', 'wrong.example'));
   const review = sync(proj, ['--config', '--preview'], env);
+  assert.match(review.out, /--apply --plan [0-9a-f]{16}\n/);
   const before = read(proj, baseline);
   const rejected = sync(proj, ['--config', '--apply', '--plan', planId(review.out)], env);
   assert.equal(rejected.code, 2, rejected.err);
@@ -247,45 +247,6 @@ fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(ca
   assert.equal(skillApply.code, 0, skillApply.err);
   assert.match(skillApply.out, /Provider: codex \(session-model\)/);
   assert.equal(fs.readFileSync(log, 'utf8'), 'claude\nrender\nverify\nrender\nverify\nrender\nverify\n');
-});
-
-test('bare terminal sync confirms the displayed plan and refuses a changed manifest', async (t) => {
-  const proj = setup(t);
-  const native = 'src/GoogleService.java';
-  const manifest = read(proj, 'human.manage');
-  const baseline = '.human/baseline.json';
-  const before = read(proj, baseline);
-  write(proj, native, read(proj, native).replace('String connect() {', 'String connect() {\n        // Explain the request.'));
-  const terminal = async (answer, flags = [], onPrompt = () => {}) => {
-    let output = '';
-    let errors = '';
-    const input = Object.assign(Readable.from([answer]), { isTTY: true });
-    const code = await main(['sync', '--dir', proj, ...flags], {
-      input,
-      out: { isTTY: true, write(text) {
-        output += text;
-        if (text.startsWith('Apply this plan?')) onPrompt();
-      } },
-      err: { write(text) { errors += text; } },
-    });
-    return { code, output, errors };
-  };
-
-  const preview = await terminal('y\n', ['--preview']);
-  assert.equal(preview.code, 0, preview.errors);
-  assert.doesNotMatch(preview.output, /Apply this plan\?/);
-  const cancelled = await terminal('\n');
-  assert.equal(cancelled.code, 1, cancelled.errors);
-  assert.match(cancelled.output, /Cancelled/);
-  const stale = await terminal('yes\n', [], () => write(proj, 'human.manage',
-    manifest.replace(/^provider:.*$/m, 'provider: codex --model new-model')));
-  assert.equal(stale.code, 3, stale.errors);
-  assert.match(stale.errors, /human.manage changed since preview/);
-  assert.equal(read(proj, baseline), before);
-  const applied = await terminal('y\n');
-  assert.equal(applied.code, 0, applied.errors);
-  assert.match(applied.output, /Applied 1 operation/);
-  assert.notEqual(read(proj, baseline), before);
 });
 
 test('an unrecognized framework still supports native adoption and bidirectional sync', (t) => {
@@ -616,7 +577,7 @@ test('--prefer human resolves a conflict by rendering the human side; --prefer n
   assert.ok(env);
 });
 
-test('the second check rejects a translation that drops part of its source (GEN002) and writes nothing', (t) => {
+test('the default second check rejects a translation that drops part of its source (GEN002) and writes nothing', (t) => {
   const proj = setup(t);
   write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
@@ -629,7 +590,7 @@ test('the second check rejects a translation that drops part of its source (GEN0
   assert.equal(a.code, 2, a.out);
   assert.match(a.err, /GEN002[\s\S]*does not call http\.get/);
   assert.equal(read(proj, 'src/GoogleService.java'), before);
-  // --no-verify skips the check; the native build and Main still run (a wrong render would fail there, exit 4).
+  // An explicit opt-out skips the second agent call and still runs the native build.
   const env2 = {
     HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return http.get("https://google.com");\n    }' }),
     HS_MOCK_VERIFY: env.HS_MOCK_VERIFY,

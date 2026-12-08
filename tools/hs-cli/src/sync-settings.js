@@ -96,9 +96,9 @@ function syncForward(base, cfg, opts, out, next) {
   }
   out.write(`${formatPlan(human, false)}\n`);
   for (const [index, provider] of providers.entries()) {
-    out.write(`syncing ${pending.length} HumanScript change(s) to native with ${provider}${opts.noVerify ? ' (no verify)' : ', then checking each translation against its description'}\n`);
+    out.write(`syncing ${pending.length} HumanScript change(s) to native with ${provider}${opts.verify === false ? '' : ', then checking each translation against its description'}\n`);
     try {
-      const result = applyPlan(base, cfg, 'a2b', { provider, planId: human.id, noVerify: opts.noVerify, allowProjectBuild: opts.allowProjectBuild });
+      const result = applyPlan(base, cfg, 'a2b', { provider, planId: human.id, verify: opts.verify, allowProjectBuild: opts.allowProjectBuild });
       for (const r of result.rendered) out.write(`--- written ${r.file} (${r.key}):\n${r.text}\n`);
       out.write(`synced: applied ${result.applied} operation(s)${result.txid ? `; journal .human/journal/${result.txid}/journal.json` : ''}\n`);
       return;
@@ -182,7 +182,7 @@ function writeApplyHint(plan, cfg, opts, out, { missingProvider }) {
   if (opts.model) args.push('--model', opts.model);
   if (opts.prefer) args.push('--prefer', opts.prefer);
   if (opts.allowDelete) args.push('--allow-delete');
-  if (opts.noVerify) args.push('--no-verify');
+  if (opts.verify === false) args.push('--no-verify');
   if (opts.allowProjectBuild || needsProjectBuild(plan, cfg)) args.push('--allow-project-build');
   out.write('No files were changed.\n');
   if (missingProvider) {
