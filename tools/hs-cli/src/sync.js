@@ -18,6 +18,7 @@ const { scanTexts, scanSource, isBalanced } = require('./scan');
 const { readSide, mirrorFile, readProjectContext, nativeFiles, safeProjectPath, loadProject } = require('./project');
 const { langFor, scanner } = require('./langs');
 const { nativeContext } = require('./native-context');
+const { codeGraphLookup } = require('./codegraph');
 const { isJvmProject } = require('./langs/jvm-project');
 const { renderMany, verifyMany, AgentUnavailable } = require('./providers');
 const { PLACEHOLDER_RE } = require('./util');
@@ -460,10 +461,12 @@ function applyLocked(root, cfg, mode, opts) {
     if (op.createFile && !texts.has(op.targetFile)) texts.set(op.targetFile, op.createText);
   }
   const renders = work.filter((o) => o.action === 'render');
+  const scanNative = plan.scans.N;
+  const relatedSymbols = renders.length ? codeGraphLookup(root, cfg, scanNative) : undefined;
   const reqs = renders.map((op) => ({
     dir: op.dir, key: op.key, kind: op.sourceKind, sourceText: op.sourceText,
     targetText: op.targetText, context: projectContext, purpose: op.purpose,
-    className: op.className, native: nativeContext(cfg, plan.scans.N, op), ...promptLabels(cfg, op.dir),
+    className: op.className, native: nativeContext(cfg, scanNative, op, relatedSymbols?.(op)), ...promptLabels(cfg, op.dir),
   }));
   // Agents run in parallel; each result is checked before anything is written.
   const results = renders.length ? renderMany(opts.provider, reqs) : [];

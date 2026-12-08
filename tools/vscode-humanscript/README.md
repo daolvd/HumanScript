@@ -28,7 +28,9 @@ Open a trusted workspace containing `human.manage`. Save and synchronize both so
 | JavaScript and TypeScript | Standalone js-debug server, set with `humanscript.debug.jsDebugServer` |
 | GDScript | Running Godot editor with the configured local DAP port |
 
-Use **HumanScript Steps** in Run and Debug, or run **HumanScript: Show Steps at Line**. Expand a Step to inspect its operation, inputs, outputs, effects, call target, error policy, and successors. Select a native location to open its source. Call Stack and Variables reflect the native debugger. Step values appear only when the selected paused frame exposes the matching variable. At an exception stop, a unique exact Step in the top frame gets the failure marker. A shared location shows its ambiguity and the native exception link.
+Set a breakpoint in the `.hs` gutter. In Run and Debug, **Human** shows the Steps for the selected paused frame. Select a Step to open its HumanScript source. The **Show Steps** button on the view opens the same Steps in a picker. Expand a Step to inspect its operation, declared inputs and outputs, observed values, and **Open Java Source** or **Open Native Source** links. Use the standard **Step Into** control to enter a callee. Mapped frames open in HumanScript, with native source available for frames that have no map.
+
+Step values appear when the selected paused frame exposes the matching variable. At an exception stop, a unique exact Step in the top frame gets the failure marker. Shared locations show their ambiguity and the native exception link.
 
 On a line with reviewed Step mappings, the breakpoint uses the first mapped native location. With member-level sync metadata alone, set breakpoints at function declarations. Stepping follows the native debugger. The source binding format is in `spec/07-debugger.md` at the kit root.
 

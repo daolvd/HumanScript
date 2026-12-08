@@ -142,7 +142,22 @@ async function testJavaException(withSteps = false) {
       assert.deepEqual(steps.map(({ status }) => status), ['paused-before-or-at', 'unobserved', 'unobserved']);
       assert.deepEqual(steps[0].values.map(({ name, value }) => [name, value]), [['value', '-1']]);
       await vscode.window.showTextDocument(uri, { selection: new vscode.Range(2, 0, 2, 0) });
-      await vscode.commands.executeCommand('humanscript.showSteps');
+      let popupClosed = false;
+      const popup = vscode.commands.executeCommand('humanscript.showSteps').then(() => { popupClosed = true; });
+      try {
+        const deadline = Date.now() + 5000;
+        while (!popupClosed && Date.now() < deadline) {
+          await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(popupClosed, 'HumanScript Steps popup did not accept a Step');
+        assert.equal(vscode.window.activeTextEditor.document.uri.fsPath, uri.fsPath);
+        assert.deepEqual(vscode.window.activeTextEditor.selection.active, new vscode.Position(2, 8));
+        log('PASS java Steps popup selected the mapped HumanScript source at Main.hs:3:9');
+      } finally {
+        await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        await popup;
+      }
     }
     await session.customRequest('setExceptionBreakpoints', { filters: ['uncaught'] });
     await session.customRequest('continue', { threadId: entry.body.threadId });

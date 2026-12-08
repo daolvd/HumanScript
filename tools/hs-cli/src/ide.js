@@ -10,9 +10,9 @@ const { readDebugSnapshot, checkDebugSnapshot } = require('./debug');
 /** Read-only JSON for IDEs which do not expose custom LSP requests. Positions are zero-based. */
 function ideCommand(args, out) {
   const [action, dir, file, lineValue, columnValue] = args;
-  if (!['counterpart', 'steps'].includes(action) || args.length !== 5 ||
+  if (!['counterpart', 'steps', 'frame'].includes(action) || args.length !== 5 ||
       ![lineValue, columnValue].every((value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {
-    throw new Diag(64, 'usage: hs ide counterpart|steps ROOT FILE LINE COLUMN (zero-based)');
+    throw new Diag(64, 'usage: hs ide counterpart|steps|frame ROOT FILE LINE COLUMN (zero-based)');
   }
   const root = fs.realpathSync(dir);
   const relative = checkRelPath(file, 'editor file');
@@ -29,17 +29,35 @@ function ideCommand(args, out) {
     if (server.lastIndexError) throw new Diag(2, server.lastIndexError);
   } else {
     const { cfg, entries, steps, sources } = readDebugSnapshot(root);
-    if (!relative.startsWith(`${cfg.human}/`) || !relative.endsWith('.hs')) {
-      throw new Diag(6, 'Steps require a managed HumanScript file');
+    const coversLine = (span) => span.path === relative && span.startLine <= line + 1 && line + 1 <= span.endLine;
+    const atLine = ([file, entryLine]) => file === relative && entryLine === line + 1;
+    if (action === 'frame') {
+      if (!relative.startsWith(`${cfg.src}/`) || !relative.endsWith(cfg.ext)) {
+        throw new Diag(6, 'Frame lookup requires a managed native source file');
+      }
+      const matches = steps.flatMap((step) => step.locations
+        .filter((location) => location.native.some(coversLine))
+        .map((location) => ({ step, location })));
+      const functions = new Set(matches.map(({ step }) => step.functionId));
+      const current = matches.length === 1 && matches[0].location.quality === 'exact' ? matches[0] : null;
+      result = {
+        currentStep: current?.step.id ?? null,
+        currentSource: current?.location.semantic ?? null,
+        sharedOrApproximate: matches.length > 0 && current === null,
+        steps: steps.filter((step) => functions.has(step.functionId)),
+        entries: matches.length === 0 ? entries.filter((entry) => atLine(entry.native)) : [],
+      };
+    } else {
+      if (!relative.startsWith(`${cfg.human}/`) || !relative.endsWith('.hs')) {
+        throw new Diag(6, 'Steps require a managed HumanScript file');
+      }
+      result = {
+        language: cfg.language,
+        entries: entries.filter((entry) => atLine(entry.human)),
+        steps: steps.map((step) => ({ ...step, locations: step.locations.filter((location) => coversLine(location.semantic)) }))
+          .filter((step) => step.locations.length > 0),
+      };
     }
-    const humanLine = line + 1;
-    const coversLine = (span) => span.path === relative && span.startLine <= humanLine && humanLine <= span.endLine;
-    result = {
-      language: cfg.language,
-      entries: entries.filter((entry) => entry.human[0] === relative && entry.human[1] === humanLine),
-      steps: steps.map((step) => ({ ...step, locations: step.locations.filter((location) => coversLine(location.semantic)) }))
-        .filter((step) => step.locations.length > 0),
-    };
     checkDebugSnapshot(root, cfg, sources);
   }
   out.write(`${JSON.stringify(result)}\n`);

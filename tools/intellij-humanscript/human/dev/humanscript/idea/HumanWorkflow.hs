@@ -1,51 +1,87 @@
-/** Purpose: turn the current editor selection into HumanScript CLI and source navigation actions. */
+/** Phần quyết định: chọn lệnh hs, rồi đọc JSON trả về. Không đụng giao diện. */
 class HumanWorkflow {
-    purpose("Define the HumanScript workflow for the IntelliJ plugin.")
 
+    // Menu Auto Sync / Recommend -> lệnh hs
     public List<String> syncArguments(String operation) {
-        purpose("Return the argument vector for an explicit sync settings action in the managed project.")
-        For operation "get", return List.of("sync", "get").
-        For "on", return List.of("sync", "set", "true").
-        For "off", return List.of("sync", "set", "false").
-        For "recommend", return List.of("sync", "recommend").
-        Return an empty list for any other operation.
+        "get":
+            return ["sync", "get"]
+        "on":
+            return ["sync", "set", "true"]
+        "off":
+            return ["sync", "set", "false"]
+        "recommend":
+            return ["sync", "recommend"]
+        khác:
+            return rỗng
     }
 
+    // Vị trí con trỏ tính từ 0. Mỗi đối số CLI là một chuỗi riêng.
     public List<String> locationArguments(String operation, String root, String file, int line, int column) {
-        purpose("Request the CLI's read-only counterpart or Steps projection at a zero-based editor position.")
-        If line or column is negative, return an empty list.
-        For operation "counterpart", return these six arguments: "ide", "counterpart", root, file, the decimal line, and the decimal column.
-        For either operation "steps" or "breakpoint", return these six arguments: "ide", "steps", root, file, the decimal line, and the decimal column.
-        Return an empty list for an unknown operation. Keep root and file as separate unquoted arguments even if they contain spaces.
+        if (line < 0 || column < 0) {
+            return danh sách rỗng
+        }
+        "counterpart":
+            return ["ide", "counterpart", root, file, String.valueOf(line), String.valueOf(column)]
+        "frame":
+            return ["ide", "frame", root, file, String.valueOf(line), String.valueOf(column)]
+        "steps" hoặc "breakpoint":
+            return ["ide", "steps", root, file, String.valueOf(line), String.valueOf(column)]
+        khác:
+            return rỗng
     }
 
+    // "Go to Counterpart": JSON -> danh sách chỗ mở được
     public List<SourceLink> counterpartLinks(JsonArray locations) {
-        purpose("Preserve each LSP counterpart location and its zero-based position, in server order.")
-        For each object in locations in array order, read its string uri and the integer line and character in its range.start object.
-        Append a new SourceLink(uri, line, character). Return the list, which may be empty.
+        Với mỗi phần tử, giữ thứ tự:
+            tạo SourceLink từ uri, range.start.line và range.start.character
+        return danh sách link
     }
 
+    // "Show Steps": JSON -> các dòng hiển thị
+    // JSON đếm dòng và cột từ 1, SourceLink đếm từ 0.
     public List<StepRow> stepsForLine(JsonObject map) {
-        purpose("List reviewed Steps for the selected line, with their declared inputs, outputs, effects, mapping quality and each native link.")
-        Create an empty ArrayList of StepRow. Read the steps array from map.
-        For every Step in array order, start the label with its id, " · ", description, then " [", operation, and "]".
-        Append " · inputs: ", " · outputs: ", and " · effects: " each followed by its respective JSON array in compact JSON form.
-        For every location of that Step, append " · " and its quality to the label.
-        If that location has no native spans, append a StepRow with the label and a null link.
-        Otherwise append one StepRow per native span in order. Append " · " followed by the span path, a colon and its one-based startLine to the label.
-        Each span links to a new SourceLink using its path, startLine minus one, and startColumn minus one.
-        If steps is empty, append one row per entries object, using its id followed by " · accepted member entry" as the label.
-        An entry's native array holds path and one-based line. Its link uses that path, line minus one, and column zero.
-        Return the rows. Values, failure status and execution order are absent because this is the static source map.
+        Với mỗi step trong map.steps:
+            nhãn =
+                "<id> · <description> [<operation>]
+                 · inputs: <inputs> · outputs: <outputs> · effects: <effects>"
+                (viết liền một dòng; inputs, outputs, effects là JSON gọn)
+            Với mỗi location:
+                nhãn thêm " · <quality>"
+                Nếu location.native rỗng:
+                    một dòng, không link
+                Có native, mỗi span:
+                    một dòng: nhãn + " · <path>:<startLine>"
+                    link = SourceLink từ path, startLine - 1, startColumn - 1
+        Nếu không có step, mỗi entry:
+            một dòng "<id> · accepted member entry"
+            link = SourceLink từ entry.native [path, dòng], trừ 1 vào dòng, cột 0
+        return danh sách dòng đã tạo
     }
 
+    // "Add Java Breakpoint": chọn dòng Java để dừng
+    // JSON đếm từ 1, SourceLink đếm từ 0.
     public SourceLink javaBreakpoint(JsonObject map) {
-        purpose("Select the first mapped native location for a Java line breakpoint, with a member-entry fallback.")
-        If the language in map differs from "java", return null.
-        Visit the steps, then each Step's locations, then each location's native spans in their original order.
-        Return the first native span with a path that ends in ".java" as a SourceLink(path, startLine minus one, startColumn minus one).
-        If steps is empty, visit entries in order. The native array is path and one-based line.
-        Return the first Java entry as a SourceLink with line minus one and column zero.
-        Return null if there is no such location. A Step without a native mapping stays without a breakpoint.
+        Nếu map.language thiếu, là JSON null hoặc khác "java":
+            return null
+        Coi steps, entries, locations và native là danh sách rỗng khi thiếu hoặc là JSON null.
+        Trong một span hoặc entry đã có, dùng đúng các trường vị trí theo hợp đồng của CLI.
+        Tìm span native đầu tiên có path kết thúc bằng ".java", theo thứ tự step, location, span:
+            return SourceLink từ path, startLine - 1, startColumn - 1
+        Chỉ khi không có step:
+            return SourceLink từ entry.native đầu tiên có path kết thúc bằng ".java", trừ 1 vào dòng, cột 0
+        Không tìm được:
+            return null
+    }
+
+    // Giữ mỗi Step là một dòng Human. Java chỉ là liên kết xem sâu.
+    public List<DebugStep> debugSteps(JsonObject frame) {
+        Tạo danh sách DebugStep rỗng.
+        Với mỗi step trong frame.steps, giữ thứ tự:
+            source là SourceLink từ provenance.path, provenance.startLine và provenance.startColumn.
+            sources là danh sách SourceLink từ mọi span native trong các locations của step.
+            Giữ nguyên thứ tự và bỏ các link Java trùng nhau.
+            Tất cả dòng và cột của SourceLink tính từ 0; JSON tính từ 1.
+            Thêm DebugStep từ step.id, step.description, source và sources.
+        return danh sách
     }
 }

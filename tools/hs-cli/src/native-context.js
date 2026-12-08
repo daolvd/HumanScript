@@ -22,7 +22,7 @@ function importsFor(text, language) {
 }
 
 /** A bounded projection from the native scan. Only the requested member carries its implementation. */
-function nativeContext(cfg, scan, op) {
+function nativeContext(cfg, scan, op, relatedKeys = []) {
   const nativeFile = op.dir === 'a2b' ? op.targetFile : op.sourceFile;
   const humanFile = op.dir === 'a2b' ? op.sourceFile : op.targetFile;
   const imports = importsFor(scan.files.get(nativeFile)?.text || '', cfg.language);
@@ -32,15 +32,16 @@ function nativeContext(cfg, scan, op) {
     if (words.has(name) || imports.some((item) => item.endsWith(`.${name}`))) owners.add(name);
   }
   const symbols = [];
-  for (const name of owners) {
-    for (const member of visibleMembers(scan, name)) {
-      if (member.key === op.key || symbols.some((item) => item.key === member.key)) continue;
+  for (const name of [null, ...owners]) {
+    if (symbols.length === MAX_SYMBOLS) break;
+    const members = name === null ? relatedKeys.map((key) => scan.members.get(key)) : visibleMembers(scan, name);
+    for (const member of members) {
       if (symbols.length === MAX_SYMBOLS) break;
+      if (!member || member.key === op.key || symbols.some((item) => item.key === member.key)) continue;
       if (member.className !== op.className && /\bprivate\b/.test(member.header)) continue;
       const signature = String(member.hsHeader || member.header).split('=')[0].trim();
       if (signature.length <= 240 && /^[\w .&*<>,:()\[\]?!+-]+$/.test(signature)) symbols.push({ key: member.key, signature });
     }
-    if (symbols.length === MAX_SYMBOLS) break;
   }
   return {
     module: cfg.module, language: cfg.language, build: cfg.build, framework: cfg.framework || undefined,

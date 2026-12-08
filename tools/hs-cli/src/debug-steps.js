@@ -68,7 +68,7 @@ function readSteps(root, moduleId, plan, sources) {
         fail('contains an invalid or duplicate Step');
       }
       ids.add(id);
-      definitions.set(id, { ...step, locations: [] });
+      definitions.set(id, { ...step, functionId: map.functionId, locations: [] });
     }
     for (const record of map.records) {
       const { semantic, native, quality, stepIds, statementId, reason } = record;

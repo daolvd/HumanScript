@@ -19,6 +19,17 @@ test('the agent prompt carries project context as data, and omits it when absent
   assert.doesNotMatch(without, /PROJECT_CONTEXT/);
 });
 
+test('Java translation prompts preserve mixed control flow and explain prose steps', () => {
+  const sourceText = 'int pick(int n) {\n    if (n < 0) { return 0; }\n    return số kết quả\n}';
+  const forward = buildPrompt({ ...req, sourceText });
+  assert.match(forward, /Preserve exact conditions, loops, branch order and returns/);
+  assert.ok(forward.includes(`<<<SOURCE\n${sourceText}\nSOURCE>>>`));
+
+  const reverse = buildPrompt({ ...req, dir: 'b2a', sourceText: 'int pick(int n) { return Math.max(0, n); }' });
+  assert.match(reverse, /Java-style `if`, `for` or `while` with braces in the same body/);
+  assert.match(reverse, /Describe what each step does and put any function name after the description/);
+});
+
 test('readProjectContext returns the file, empty when missing, and caps long text', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-ctx2-'));
   try {
@@ -47,8 +58,63 @@ test('doctor lists the required tools and the project files', () => {
   }
 });
 
-const { scanSource } = require('../src/scan');
+const { scanSource, scanTexts } = require('../src/scan');
 const { renderSkeleton } = require('../src/init');
+const { nativeContext } = require('../src/native-context');
+const { codeGraphLookup } = require('../src/codegraph');
+
+test('optional CodeGraph context uses current managed Java signatures for actual calls', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-codegraph-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const snapshot = path.join(root, '.codegraph');
+  fs.mkdirSync(snapshot);
+  fs.writeFileSync(path.join(snapshot, 'codegraph.db'), '');
+  const bin = path.join(root, 'codegraph');
+  const node = { kind: 'method', qualifiedName: 'com.example::GoogleService::connect', filePath: 'src/GoogleService.java', startLine: 4 };
+  const callees = [
+    { name: 'get', kind: 'method', filePath: 'src/HttpService.java', startLine: 2, signature: 'RAW GRAPH DATA' },
+    { name: 'reset', kind: 'method', filePath: 'src/HttpService.java', startLine: 3 },
+    { name: 'hidden', kind: 'method', filePath: 'src/HttpService.java', startLine: 4 },
+    { name: 'get', kind: 'method', filePath: 'src/HttpService.java', startLine: 7 },
+    { name: 'get', kind: 'method', filePath: '../external.java', startLine: 2 },
+  ];
+  fs.writeFileSync(bin, `#!${process.execPath}\nconst command = process.argv[2];\n`
+    + `if (process.argv.at(-1) !== ${JSON.stringify(node.qualifiedName)}) process.exit(1);\n`
+    + `const hits = ${JSON.stringify([{ node }])};\n`
+    + `const result = ${JSON.stringify({ callees })};\n`
+    + `console.log(JSON.stringify(command === 'query' ? hits : result));\n`, { mode: 0o755 });
+  const previousPath = process.env.PATH;
+  const previousOptIn = process.env.HS_CODEGRAPH;
+  t.after(() => {
+    process.env.PATH = previousPath;
+    if (previousOptIn === undefined) delete process.env.HS_CODEGRAPH;
+    else process.env.HS_CODEGRAPH = previousOptIn;
+  });
+  process.env.PATH = `${root}${path.delimiter}${previousPath}`;
+  const entries = [
+    { file: 'src/GoogleService.java', text: 'package com.example;\nclass GoogleService {\n    HttpService http;\n    String connect() { /* reset(); */ String note = "reset()"; hidden(); return http.get("url"); }\n}' },
+    { file: 'src/HttpService.java', text: 'interface HttpService {\n    String get(String url);\n    void reset();\n    private void hidden() {}\n}' },
+  ];
+  const cfg = { language: 'java' };
+  const scan = scanTexts(entries, 'java');
+  const op = { ...req, key: 'GoogleService.connect/0', className: 'GoogleService', sourceFile: 'human/GoogleService.hs', targetFile: entries[0].file };
+  const plain = nativeContext(cfg, scan, op);
+  assert.ok(!plain.symbols.some((symbol) => symbol.key === 'HttpService.get/1'));
+  delete process.env.HS_CODEGRAPH;
+  assert.equal(codeGraphLookup(root, cfg, scan), undefined);
+
+  process.env.HS_CODEGRAPH = '1';
+  const lookup = codeGraphLookup(root, cfg, scan);
+  const context = nativeContext(cfg, scan, op, lookup(op));
+  assert.deepEqual(context.symbols[0], { key: 'HttpService.get/1', signature: 'String get(String url)' });
+  assert.deepEqual(context.symbols.slice(1), plain.symbols);
+  assert.doesNotMatch(buildPrompt({ ...op, native: context }), /RAW GRAPH DATA/);
+
+  const shifted = scanTexts([{ ...entries[0], text: '\n' + entries[0].text }, entries[1]], 'java');
+  assert.deepEqual(codeGraphLookup(root, cfg, shifted)(op), []);
+  fs.writeFileSync(bin, `#!${process.execPath}\nconsole.log('invalid JSON');\n`);
+  assert.deepEqual(codeGraphLookup(root, cfg, scan)(op), []);
+});
 
 test('purpose("...") and purpose { } are read for classes and function bodies, not as members', () => {
   const src = 'class Calc {\n  purpose("Tính tổng.")\n  int add(int a, int b) {\n    purpose {\n      Cộng hai số.\n    }\n    -> a + b\n  }\n}\n';

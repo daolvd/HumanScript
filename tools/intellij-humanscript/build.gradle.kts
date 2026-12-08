@@ -23,6 +23,8 @@ java {
     toolchain { languageVersion.set(JavaLanguageVersion.of(21)) }
 }
 
+sourceSets.main { java.srcDir("src/ide/java") }
+
 intellijPlatform {
     buildSearchableOptions = false
     instrumentCode = false

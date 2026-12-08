@@ -3,15 +3,15 @@
     "human": "human/dev/humanscript/idea/HumanActions.hs",
     "native": "src/main/java/dev/humanscript/idea/HumanActions.java"
   },
+  "HumanActions.action/2": {
+    "human": "human/dev/humanscript/idea/HumanActions.hs",
+    "native": "src/main/java/dev/humanscript/idea/HumanActions.java"
+  },
   "HumanActions.getChildren/1": {
     "human": "human/dev/humanscript/idea/HumanActions.hs",
     "native": "src/main/java/dev/humanscript/idea/HumanActions.java"
   },
   "HumanActions.getActionUpdateThread/0": {
-    "human": "human/dev/humanscript/idea/HumanActions.hs",
-    "native": "src/main/java/dev/humanscript/idea/HumanActions.java"
-  },
-  "HumanActions.action/2": {
     "human": "human/dev/humanscript/idea/HumanActions.hs",
     "native": "src/main/java/dev/humanscript/idea/HumanActions.java"
   },
@@ -39,23 +39,11 @@
     "human": "human/dev/humanscript/idea/HumanWorkflow.hs",
     "native": "src/main/java/dev/humanscript/idea/HumanWorkflow.java"
   },
+  "HumanWorkflow.debugSteps/1": {
+    "human": "human/dev/humanscript/idea/HumanWorkflow.hs",
+    "native": "src/main/java/dev/humanscript/idea/HumanWorkflow.java"
+  },
   "IdeBridge.#WORKFLOW": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
-  "IdeBridge.managedRoot/2": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
-  "IdeBridge.isHumanFile/2": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
-  "IdeBridge.command/2": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
-  "IdeBridge.available/2": {
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
@@ -63,15 +51,7 @@
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
-  "IdeBridge.hasUnsavedFiles/1": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
   "IdeBridge.run/5": {
-    "human": "human/dev/humanscript/idea/IdeBridge.hs",
-    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
-  },
-  "IdeBridge.onEdt/2": {
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
@@ -83,7 +63,11 @@
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
-  "IdeBridge.choose/4": {
+  "IdeBridge.addJavaBreakpoint/3": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.managedRoot/2": {
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
@@ -91,11 +75,31 @@
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
-  "IdeBridge.open/3": {
+  "IdeBridge.available/2": {
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },
-  "IdeBridge.addJavaBreakpoint/3": {
+  "IdeBridge.isHumanFile/2": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.command/2": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.hasUnsavedFiles/1": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.onEdt/2": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.choose/4": {
+    "human": "human/dev/humanscript/idea/IdeBridge.hs",
+    "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
+  },
+  "IdeBridge.open/3": {
     "human": "human/dev/humanscript/idea/IdeBridge.hs",
     "native": "src/main/java/dev/humanscript/idea/IdeBridge.java"
   },

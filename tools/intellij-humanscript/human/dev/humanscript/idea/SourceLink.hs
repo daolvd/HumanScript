@@ -1,2 +1,2 @@
-/** Purpose: UNREVIEWED (observed from native src/main/java/dev/humanscript/idea/SourceLink.java). */
-// native-only (not converted): public record SourceLink(String file, int line, int column) {}
+/** Một vị trí trong file nguồn. line và column đếm từ 0. */
+record SourceLink(String file, int line, int column) {}

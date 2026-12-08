@@ -51,6 +51,18 @@ tools/install.sh --uninstall
 
 Chạy test bằng `npm --prefix tools/hs-cli test`. Đặt `PYTHON` trỏ đến Python có PyYAML và jsonschema để kiểm tra manifest theo schema. Ca kiểm thử GDScript cần lệnh `godot` hoặc `HS_GODOT_BIN`.
 
+### Dùng CodeGraph với bot dịch Java
+
+Nếu máy đã có [CodeGraph](https://github.com/colbymchenry/codegraph), chạy các lệnh sau trong thư mục có `human.manage`.
+
+```sh
+codegraph init -i
+hs sync a2b
+HS_CODEGRAPH=1 hs sync a2b --apply --plan PLAN_ID --provider claude
+```
+
+Thay `PLAN_ID` bằng ID từ bước preview. Khi dịch một hàm đã có bản Java, `hs` ưu tiên chữ ký của các hàm Java mà CodeGraph tìm thấy trong lời gọi của hàm đó. Mỗi chữ ký được lấy từ lần quét source hiện tại trong module. Ví dụ, khi dịch `GoogleService.connect`, bot có thể thấy `HttpService.get/1` dù lời gọi viết là `http.get(...)`. Dùng `codegraph sync` để cập nhật chỉ mục local và thêm `.codegraph/` vào `.gitignore` của dự án.
+
 ## Đồng bộ trước khi chạy
 
 Thêm ở cấp ngoài cùng của `human.manage`:

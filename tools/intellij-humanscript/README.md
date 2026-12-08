@@ -1,6 +1,8 @@
 # HumanScript for IntelliJ IDEA
 
-The five workflow methods for counterpart navigation, Steps, mapped Java breakpoints and sync settings are authored in [HumanWorkflow.hs](human/dev/humanscript/idea/HumanWorkflow.hs). They map to [HumanWorkflow.java](src/main/java/dev/humanscript/idea/HumanWorkflow.java). The Java SDK bindings register the IDE actions, run the local CLI and open source locations. The initial forward sync is pending. The Java workflow bodies are stubs until that sync succeeds.
+The workflow for counterpart navigation, Steps, breakpoints and sync settings is authored in [HumanWorkflow.hs](human/dev/humanscript/idea/HumanWorkflow.hs). Codex synced six workflow members and 21 IntelliJ SDK members to Java. Package declarations, imports, class hierarchy and records use a Java scaffold based on commit `9607971`, with a new `DebugStep` record. The debugger tab, breakpoint handler and editor integration use IntelliJ's native APIs in [src/ide/java](src/ide/java).
+
+The [tested plugin ZIP](dist/humanscript-intellij-0.1.0.zip) ran in an isolated IntelliJ IDEA 2025.3.2 sandbox. See the [per-attempt validation report](../../VALIDATION.md#debugger-in-humanscript--intellij-and-vs-code).
 
 ## Sync and build
 
@@ -14,12 +16,12 @@ cd tools/intellij-humanscript
 "$HS_EXECUTABLE" sync a2b
 ```
 
-`INTELLIJ_IDEA_PATH` selects an installed SDK. Gradle downloads the pinned SDK when the variable is unset. On macOS adjust the path for a Toolbox installation. Check that `gradle --version` and `node --version` work in this shell. If you use Gradle from an existing wrapper cache, add that distribution's `bin` directory to PATH. On a fresh setup, run `gradle compileTestJava` to populate the dependency cache first. The CLI runs the staged Gradle test offline. The preview should show five renders, all in `HumanWorkflow`. Use the plan ID printed by the current preview.
+`INTELLIJ_IDEA_PATH` selects an installed SDK. Gradle downloads the pinned SDK when the variable is unset. On macOS adjust the path for a Toolbox installation. Check that `gradle --version` and `node --version` work in this shell. If you use Gradle from an existing wrapper cache, add that distribution's `bin` directory to PATH. On a fresh setup, run `gradle compileTestJava` to populate the dependency cache first. The CLI runs the staged Gradle test offline. The accepted sources preview as up to date. After editing HumanScript, preview again and use the new plan ID if there are changes to apply. To include related Java signatures in the prompts, refresh the local index with `codegraph sync` and set `HS_CODEGRAPH=1`.
 
 ```sh
 PLAN_ID='<plan ID from the preview>'
 "$HS_EXECUTABLE" sync a2b --apply --plan "$PLAN_ID" --provider codex --allow-project-build &&
-gradle test buildPlugin verifyPluginStructure &&
+gradle clean test buildPlugin verifyPluginStructure &&
 gradle runIde
 ```
 
@@ -40,10 +42,9 @@ printf '%s\n' "$FIXTURE"
 ```
 
 1. Open the printed directory as a trusted project in the sandbox. Set JDK 21 and mark `src` as a Sources Root. Open `human/Main.hs` as text if prompted for its file type.
-2. Place the caret on `target` in the method declaration. Use **Tools → HumanScript → Go to Counterpart** and verify that it opens `target` in `src/Main.java`.
-3. Go back and place the caret on `-> value + 5` on line 3. **Show Steps at Caret** lists three Steps. Select `check-value` to open the native throw condition at `src/Main.java:10`. In this view the inputs, outputs and effects are declarations from the reviewed map.
-4. On the same HumanScript line, **Add Java Breakpoint at Caret** uses the first mapped Java line, `src/Main.java:3`. Start the native Java Debug configuration for `Main` with no arguments. Check the call stack and local `value = 37` at the stop. To exercise the failure path, use program arguments `"fail with spaces" "a\"b"` and enable an uncaught `IllegalArgumentException` breakpoint. Check the exception and `value = -1` in the native debugger.
-5. Use **Show Auto Sync Setting**, **Turn Auto Sync On**, **Turn Auto Sync Off** and **Recommend Sync**. The setting lives in `human.manage`. Authorize any provider-driven automatic sync separately in the agent CLI.
-6. Save a comment change in one mapped source file and retry **Show Steps at Caret**. The plugin should show the stale-map diagnostic `MAP002`. Discard that scratch edit to restore the map.
+2. Click the gutter on line 3 of `human/Main.hs`. Start a local Java **Application** debug configuration for `Main` with its normal **Build** step and no program arguments.
+3. In **Debug → Threads & Variables → Human**, the first suspended Step is `call-normalize`. The **Variables** tab shows live `value = 37`. Click **Step Into** in the debugger toolbar to enter `normalize`. **Human** highlights `check-value` and the editor opens its mapped HumanScript line.
+4. Select a Step in **Human**, or select it in the **Steps…** popup. Both open the corresponding `.hs` position. Use **Open Java Source** to inspect the underlying statement when needed. In this fixture, `check-value` links to `src/Main.java:10`.
+5. Edit the method in `.hs`, save, and use the sync workflow above before starting another build. Member maps update during sync. Updating reviewed Step maps after an edit requires a separate review.
 
-In the IntelliJ 2025.3.2 sandbox, the plugin loaded and the HumanScript menu appeared with a mock-synced workflow. The native Java debugger stopped on the mapped lines when breakpoints were placed directly in Java. The full action path through the menu still needs host acceptance after the provider sync. The Steps chooser shows static mapping information and source links. Live values and failure badges inside IntelliJ's Steps chooser still need runtime integration.
+IntelliJ uses the native Java debugger's verified breakpoint and stepping controls. The plugin checks accepted source hashes and the native debugger resolves the executable line. The IntelliJ path relies on the application's normal **Build** step for fresh classes. Independently checking compiled class hashes in this path remains open.

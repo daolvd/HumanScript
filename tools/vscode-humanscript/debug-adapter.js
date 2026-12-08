@@ -272,7 +272,9 @@ class HumanDebugAdapter {
     const stop = args.threadId === undefined ? this.lastStop : this.stops.get(args.threadId);
     let frames = [];
     if (stop) {
-      const response = await this.request('stackTrace', { threadId: stop.threadId, levels: 30 });
+      const response = await this.request('stackTrace', {
+        threadId: stop.threadId, ...(args.frameId === undefined ? { levels: 30 } : {}),
+      });
       frames = response.body?.stackFrames || [];
     }
     const relative = (value) => path.relative(this.snapshot.root, this.sourcePath(value)).split(path.sep).join('/');
@@ -280,12 +282,16 @@ class HumanDebugAdapter {
       native.some((span) => covers(span, relative(frame.source?.path), frame.line)));
     const requestedFile = args.source?.path ? relative(args.source.path) : undefined;
     const requested = requestedFile ? this.stepsAt(requestedFile, args.line) : this.steps;
-    const frameIndex = frames.findIndex((frame) => requested.some((step) => matchesFrame(step, frame)));
+    const frameIndex = args.frameId !== undefined ? frames.findIndex(({ id }) => id === args.frameId)
+      : requestedFile ? frames.findIndex((frame) => requested.some((step) => matchesFrame(step, frame)))
+        : frames.length ? 0 : -1;
     const frame = frames[frameIndex];
     const matched = frame ? this.steps.filter((step) => matchesFrame(step, frame)) : [];
     const file = requestedFile ?? matched[0]?.provenance.path;
     const line = args.line ?? matched[0]?.provenance.startLine;
-    const steps = this.stepsAt(file, line);
+    const functionIds = new Set(matched.map((step) => step.functionId).filter(Boolean));
+    const steps = requestedFile || !functionIds.size ? this.stepsAt(file, line)
+      : this.steps.filter((step) => functionIds.has(step.functionId));
     const observed = new Map();
     if (frame && steps.some((step) => matched.includes(step))) {
       const scopes = (await this.request('scopes', { frameId: frame.id })).body?.scopes || [];
@@ -299,8 +305,9 @@ class HumanDebugAdapter {
     if (!this.valid()) return { success: false, message: MAP002 };
     const rows = steps.map((step) => {
       const here = matched.includes(step);
-      const exact = here && step.locations.some(({ native, quality }) => quality === 'exact'
-        && native.some((span) => covers(span, relative(frame.source?.path), frame.line)));
+      const locations = here ? step.locations.filter(({ native }) =>
+        native.some((span) => covers(span, relative(frame.source?.path), frame.line))) : [];
+      const exact = locations.length === 1 && locations[0].quality === 'exact';
       const status = here ? matched.length > 1 || !exact ? 'shared-or-approximate'
         : stop.reason === 'exception' ? frameIndex === 0 ? 'failed' : 'exception-in-callee'
           : 'paused-before-or-at' : step.locations.every(({ quality }) => quality === 'unobservable') ? 'unobservable' : 'unobserved';
@@ -311,7 +318,7 @@ class HumanDebugAdapter {
     const failure = stop?.reason === 'exception' && frames[0]?.source?.path
       ? { path: this.sourcePath(frames[0].source.path), line: frames[0].line } : undefined;
     return { success: true, body: { steps: rows, root: this.snapshot.root, file, line,
-      threadId: stop?.threadId, reason: stop?.reason, failure } };
+      threadId: stop?.threadId, frameId: frame?.id, reason: stop?.reason, failure } };
   }
 
   handle(message) {

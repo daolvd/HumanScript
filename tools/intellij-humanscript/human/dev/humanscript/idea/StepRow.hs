@@ -1,2 +1,2 @@
-/** Purpose: UNREVIEWED (observed from native src/main/java/dev/humanscript/idea/StepRow.java). */
-// native-only (not converted): public record StepRow(String label, SourceLink link) { @Override public String toString() { retur...
+/** Một dòng trong danh sách Steps. link có thể không có. Dòng hiển thị bằng label. */
+record StepRow(String label, SourceLink link) {}

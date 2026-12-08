@@ -9,14 +9,14 @@ import org.jetbrains.annotations.Nullable;
 
 public final class HumanActions extends ActionGroup {
     private final AnAction[] children = {
-        action("Go to Counterpart", "counterpart"),
-        action("Show Steps at Caret", "steps"),
-        action("Add Java Breakpoint at Caret", "breakpoint"),
-        action("Show Auto Sync Setting", "get"),
-        action("Turn Auto Sync On", "on"),
-        action("Turn Auto Sync Off", "off"),
-        action("Recommend Sync", "recommend")
-    };
+            action("Go to Counterpart", "counterpart"),
+            action("Show Steps at Caret", "steps"),
+            action("Add Java Breakpoint at Caret", "breakpoint"),
+            action("Show Auto Sync Setting", "get"),
+            action("Turn Auto Sync On", "on"),
+            action("Turn Auto Sync Off", "off"),
+            action("Recommend Sync", "recommend")
+        };
 
     @Override
     public AnAction @NotNull [] getChildren(@Nullable AnActionEvent event) {
@@ -28,7 +28,7 @@ public final class HumanActions extends ActionGroup {
         return ActionUpdateThread.BGT;
     }
 
-    private static AnAction action(String title, String operation) {
+    static AnAction action(String title, String operation) {
         return new AnAction(title) {
             @Override
             public @NotNull ActionUpdateThread getActionUpdateThread() {

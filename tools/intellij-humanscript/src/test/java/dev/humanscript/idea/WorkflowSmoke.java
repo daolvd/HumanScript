@@ -18,7 +18,10 @@ public final class WorkflowSmoke {
             workflow.locationArguments("breakpoint", "/a folder", "human/Foo.hs", 0, 0));
         equal(List.of("ide", "steps", "/a folder", "human/Foo.hs", "0", "0"),
             workflow.locationArguments("steps", "/a folder", "human/Foo.hs", 0, 0));
+        equal(List.of("ide", "frame", "/a folder", "src/Foo.java", "9", "8"),
+            workflow.locationArguments("frame", "/a folder", "src/Foo.java", 9, 8));
         equal(List.of(), workflow.locationArguments("steps", "/a folder", "human/Foo.hs", -1, 0));
+        equal(List.of(), workflow.locationArguments("steps", "/a folder", "human/Foo.hs", 0, -1));
         equal(List.of(), workflow.locationArguments("invalid", "/a folder", "human/Foo.hs", 0, 0));
 
         var counterparts = JsonParser.parseString("""
@@ -53,11 +56,31 @@ public final class WorkflowSmoke {
         equal(List.of(new StepRow("Foo.f/0 · accepted member entry", new SourceLink("src/Foo.java", 2, 0))),
             workflow.stepsForLine(entry));
         equal(new SourceLink("src/Foo.java", 2, 0), workflow.javaBreakpoint(entry));
+        var unmappedStep = map("""
+            {"language":"java","entries":[{"id":"Foo.f/0","native":["src/Foo.java",3]}],
+             "steps":[{"locations":[{"native":[{"path":"src/Foo.kt","startLine":7,"startColumn":9}]}]}]}
+            """);
+        equal(null, workflow.javaBreakpoint(unmappedStep));
+        equal(null, workflow.javaBreakpoint(map("{\"language\":null}")));
+        equal(new SourceLink("src/Foo.java", 2, 0), workflow.javaBreakpoint(map("""
+            {"language":"java","entries":[{"id":"Foo.f/0","native":["src/Foo.java",3]}]}
+            """)));
+        equal(null, workflow.javaBreakpoint(map("""
+            {"language":"java","steps":[{},{"locations":[{"native":null}]}]}
+            """)));
         steps.addProperty("language", "rust");
         equal(null, workflow.javaBreakpoint(steps));
         var empty = map("{\"language\":\"java\",\"steps\":[],\"entries\":[]}");
         equal(List.of(), workflow.stepsForLine(empty));
         equal(null, workflow.javaBreakpoint(empty));
+        equal(List.of(), workflow.debugSteps(empty));
+        equal(List.of(new DebugStep("check-value", "Check the value", new SourceLink("human/Foo.hs", 2, 8),
+                List.of(new SourceLink("src/Foo.java", 9, 8)))), workflow.debugSteps(map("""
+            {"steps":[{"id":"check-value","description":"Check the value",
+              "provenance":{"path":"human/Foo.hs","startLine":3,"startColumn":9},
+              "locations":[{"native":[{"path":"src/Foo.java","startLine":10,"startColumn":9}]},
+                           {"native":[{"path":"src/Foo.java","startLine":10,"startColumn":9}]}]}]}
+            """)));
         System.out.println("HumanWorkflow smoke tests passed");
     }
 

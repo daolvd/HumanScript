@@ -66,7 +66,8 @@
       },
       {
         "command": "humanscript.showSteps",
-        "title": "HumanScript: Show Steps at Line"
+        "title": "HumanScript: Show Steps",
+        "icon": "$(list-tree)"
       }
     ],
     "configuration": {
@@ -125,6 +126,18 @@
     "configurationDefaults": {
       "[humanscript]": {
         "editor.semanticHighlighting.enabled": true
+      },
+      "editor.semanticTokenColorCustomizations": {
+        "rules": {
+          "event:humanscript": {
+            "foreground": "#e08a1e",
+            "bold": true
+          },
+          "macro:humanscript": {
+            "foreground": "#2f95dc",
+            "bold": true
+          }
+        }
       }
     },
     "breakpoints": [
@@ -218,11 +231,20 @@
         ]
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "humanscript.showSteps",
+          "when": "view == humanscript.steps",
+          "group": "navigation"
+        }
+      ]
+    },
     "views": {
       "debug": [
         {
           "id": "humanscript.steps",
-          "name": "HumanScript Steps",
+          "name": "Human",
           "when": "inDebugMode"
         }
       ]

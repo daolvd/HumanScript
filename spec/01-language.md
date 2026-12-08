@@ -51,6 +51,20 @@ terminator = ';' | logicalNewline | beforeClosingBrace ;
 ```
 Lexer must track strings, comments, escapes, delimiter depth and source offsets. URL `https://` in prose is not comment syntax. Structured expressions use precedence (unary, multiplicative, additive, comparison, equality, &&, ||); calls and member access; no JS truthiness or implicit coercion. Recognize explicit structured prefixes before prose; syntax failures of known code forms => SYN diagnostic; mixed ambiguous lines can use intent block. `->` accepts a structured expression or prose return intent, never both competing interpretations. Newlines in nested expression delimiters do not terminate. Multiline prose continuation indented or explicit intent block; preserve original spans. Full grammar requires golden parse tests before freezing.
 
+## Mixing structured code and prose
+
+Structured code and prose can be mixed in one function. Use Java-style statements such as `if (...) { }`, `for`, `while` and `return` for exact rules. Describe intent in plain sentences. A trailing `;` is optional where the statement boundary is unambiguous. The current CLI scans member declarations and sends mixed bodies to the translation provider for Java rendering, followed by the native build check.
+
+```text
+List<String> stepsArguments(String root, String file, int line, int column) {
+    if (line < 0 || column < 0) {
+        return danh sách rỗng
+    }
+    Tạo danh sách tham số theo thứ tự "ide", "steps", root, file, số dòng và cột ở dạng chuỗi.
+    return danh sách tham số
+}
+```
+
 ## Inheritance and interface contracts
 
 - Java class declarations can extend one class and implement interfaces. An abstract class can declare required methods with `abstract ReturnType name(...);`. Interface methods ending in `;` declare requirements. Interface methods with bodies can supply defaults.

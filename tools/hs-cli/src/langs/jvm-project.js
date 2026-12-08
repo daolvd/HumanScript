@@ -31,7 +31,7 @@ function jvmProjectFiles(root, cfg) {
   const { safeProjectPath } = require('../project');
   return [
     ...DESCRIPTORS.filter((file) => fs.existsSync(safeProjectPath(root, file))),
-    ...['src/main/resources', 'src/test', 'gradle'].flatMap((dir) => listFiles(safeProjectPath(root, dir), '')
+    ...['src/main/resources', 'src/ide/java', 'src/test', 'gradle'].flatMap((dir) => listFiles(safeProjectPath(root, dir), '')
       .filter((file) => dir !== 'gradle' || file.endsWith('.toml')).map((file) => `${dir}/${file}`)),
   ];
 }
