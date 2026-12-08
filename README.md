@@ -1,115 +1,103 @@
 # HumanScript — Implementation Kit v0.3
-2026-12-07 | Draft specification / handoff to developers and coding agents
 
-HumanScript là lớp source song song với native source, giúp con người hiểu, chỉnh sửa, truy vết và debug chương trình. Không phải runtime LLM, không phải chỉ là tài liệu.
+**English** · [Tiếng Việt](README.vi.md)
 
-## Bắt đầu
-1. Đọc `AGENTS.md`, `spec/00-decisions.md`, `spec/01-language.md`.
-2. Đọc `spec/02-compiler.md`, `spec/03-ir-and-mapping.md`, `spec/04-sync.md` trước khi viết core.
-3. Dùng `examples/http-java/` làm golden fixture; không gọi Google thật khi test.
-4. Thực hiện từng milestone trong `implementation/ROADMAP.md`, theo ticket trong `implementation/TICKETS.md`.
-5. Dùng skill tương ứng trong `skills/` cho AI agent. Xem các lệnh `hs` đã triển khai ở phần dưới.
-6. Chạy `python3 tools/validate_kit.py` để kiểm tra cấu trúc, JSON schemas và fixture mapping (cần PyYAML và jsonschema). Xem `VALIDATION.md` để biết kết quả thực tế.
+HumanScript lets you write application logic in `.hs` files by mixing structured syntax with sentences in English or Vietnamese. Once you sync the files, the target language's compiler and debugger run the native code as a regular project. An agent participates during code translation.
 
-## CLI (`hs`): init và sync
-CLI chạy trên Node.js và dùng toolchain native của dự án. Các lệnh hiện có gồm `hs init`, `hs sync`, `hs autosync`, `hs run`, `hs status`, `hs doctor`, `hs skill update` và `hs lsp` cho VS Code. Trong agent có skill `hs`, có thể dùng `/hs sync a>b` hoặc `/hs run human/Main.hs`.
-
+```text
+/** Calculate the points left after charging a fee. */
+class Points {
+    int afterFee(int balance, int fee) {
+        int remaining = balance - fee;
+        If remaining is negative, return 0.
+        return remaining;
+    }
+}
 ```
-tools/install.sh                 # npm link: cài lệnh `hs` (Node 18+)
+
+## How HumanScript works
+
+```mermaid
+flowchart TD
+    Author["Developer edits .hs in the IDE"] --> Preview["hs plans from both source trees and the accepted baseline"]
+    Preview -->|Conflict| Stop["Show the diagnostics or diff to the developer"]
+    Preview -->|Approve plan| Candidate["Parse the source and ask the provider for a translation"]
+    Context["human.manage, human.rules and relevant signatures"] --> Candidate
+    Candidate --> Verify["Check the translation against the intent and validate staged native code"]
+    Verify -->|Failed| Stop
+    Stop -->|Fix and preview again| Author
+    Verify -->|Passed| Accept["Publish native code, source maps and the new baseline"]
+    Accept --> Native["Run or debug in the IDE with the native toolchain"]
+    Native -->|Debugger pauses| Map["Map the real frame back to .hs or a Step when available"]
+    Map --> Author
+```
+
+The preview makes no provider calls. Apply uses the approved plan ID and rechecks source files before publishing. A failed comparison or build leaves the accepted files usable. Support for Steps, typed IR and debugging varies by adapter. In `BIDIRECTIONAL` mode you can also review changes from native code using `b2a`. [Sync rules](spec/04-sync.md) · [Steps and source maps](spec/03-ir-and-mapping.md)
+
+### Work in your IDE
+
+- **IntelliJ IDEA** opens `.hs` with HumanScript Kit. For Java, set a breakpoint in the `.hs` gutter, inspect **Human** when the debugger pauses, and open Java source for details when needed. [IntelliJ plugin and guide](tools/intellij-humanscript/README.md)
+- **VS Code** supports editing `.hs`, reviewing sync recommendations, and debugging from HumanScript on the runtimes listed in its guide. [VS Code extension](tools/vscode-humanscript/README.md)
+- **Rust in IntelliJ** uses JetBrains' Rust plugin to run and test with Cargo. HumanScript gutter breakpoints and the Human debug panel in the current IntelliJ plugin are integrated with Java. [Verb-detection starter project](playground/demo-rust-verbs/) · [Validation report](playground/demo-rust-verbs/VALIDATION.md)
+
+## Get started with a project
+
+Install Node.js 18 or later and the toolchain for your native project. From this kit, run `tools/install.sh` to put `hs` on your PATH. Install the IDE package using its guide above.
+
+```sh
 cd my-project
-hs init                          # tạo human.manage, human.rules và human/ (skeleton từ src/ nếu có)
-hs sync both                     # xem thay đổi so với baseline (chỉ preview, không ghi)
-hs sync a2b --provider claude    # human -> native: xem plan, rồi:
-hs sync a2b --apply --plan <id> --provider claude
-hs sync b2a ...                  # native -> human (cùng cách dùng)
-tools/install.sh --uninstall
+hs init --dry-run
+hs init
+hs sync a2b
+# Replace PLAN_ID with the ID in the preview and choose a provider you have installed.
+hs sync a2b --apply --plan PLAN_ID --provider codex
 ```
 
-- **a** = HumanScript (`human/`), **b** = source native trong `human.manage`. `a2b` = a→b, `b2a` = b→a, `both` = a↔b. Trong shell hãy đặt `'a>b'` trong dấu nháy, hoặc dùng `a2b`/`b2a`.
-- `hs init` cũng tạo `AGENTS.md`, `CLAUDE.md` và skill `hs` trong `.agents/skills/hs/` và `.claude/skills/hs/`. CLI giữ các bản đã có.
-- `hs init` tạo `human/` theo cấu trúc source đã chọn và giữ chữ ký được adapter hỗ trợ. Thân hàm bắt đầu với dòng `CHƯA XÁC NHẬN` hoặc `UNREVIEWED`. Constructor và các khai báo ngoài phạm vi adapter được ghi là `native-only`.
-- Mỗi thay đổi được so với **baseline đã chấp nhận** (`.human/baseline.json`). Cả hai phía cùng đổi một member là **conflict**, dừng lại, không có last-write-wins.
-- Chiều đồng bộ do `sync:` trong `human.manage` quyết định: **FORWARD** chỉ cho `a2b` (người là chuẩn, sửa native không được đồng bộ ngược); **BIDIRECTIONAL** cho `a2b`, `b2a`, `both`. Chọn chiều không được phép thì thoát mã 6 và không làm gì. Không ghi chiều thì dùng tập đầy đủ mà manifest cho phép.
-- Preview chỉ đọc dữ liệu. Apply cần đúng **plan id** vừa xem và kiểm tra hash các file liên quan (CAS). Thay đổi mã native hoặc hợp đồng kế thừa phải qua bước kiểm tra native trên bản stage. Nếu kiểm tra lỗi, CLI giữ mã đã chấp nhận và thoát mã 4.
-- Xóa member cần `--allow-delete`.
-- Sửa chỉ comment hoặc `purpose` thì plan ghi `accept`: cập nhật baseline, **không gọi agent**.
-- Member HumanScript còn dòng `CHƯA XÁC NHẬN` / `UNREVIEWED` (thân hoặc purpose) bị chặn và **không được gửi cho agent**.
-- Sau mỗi bản dịch, một lần gọi agent thứ hai **đối chiếu bản dịch với mô tả** (GEN002 nếu lệch, không ghi gì). Bỏ qua bằng `--no-verify`. Kết quả apply in ra từng member đã ghi.
-- Xung đột: `--prefer human` hoặc `--prefer native` để chọn bên giữ lại.
-- Agent chạy song song (`HS_CONCURRENCY`, mặc định 4).
-- `hs status`: tình trạng project và lệnh tiếp theo. `hs skill update`: cập nhật bản copy skill trong project.
-- `hs init --doc-lang en`: placeholder `UNREVIEWED`, tài liệu và `AGENTS.md` tiếng Anh, `semantic_language: [en]`. `hs init` giữ nguyên `project.context.md`, `AGENTS.md`, `CLAUDE.md` và skill đã có.
-- Rust: tạo được file mới ở `src/`, CLI tự thêm dòng `mod` vào `src/main.rs` hoặc `src/lib.rs`.
-- Provider `claude` dùng model mặc định của Claude Code. Đặt `HS_CLAUDE_MODEL` để chọn model, ví dụ `HS_CLAUDE_MODEL=claude-sonnet-5-5`.
-- Provider (`--provider claude|codex|agy`) nhận một member cần dịch, bản tương ứng, cặp đường dẫn, `project.context.md` và một số import/chữ ký liên quan. Provider trả JSON để CLI kiểm tra và ghi.
-- Mã thoát: 0 thành công/không đổi, 2 output không hợp lệ hoặc lỗi parse, 3 conflict/stale/plan không khớp, 4 build hoặc test native lỗi, 5 bị chặn, 6 không hỗ trợ, 7 lỗi agent/I-O, 64 dùng sai CLI.
-- Ngôn ngữ native gồm **Java**, **JavaScript**, **TypeScript**, **Python**, **Rust**, **GDScript**, **C#** và **Swift**. TypeScript cần `tsc` để kiểm tra kiểu. GDScript cần Godot 4.5+ và `project.godot` ở thư mục gốc. Đặt `HS_GODOT_BIN` nếu binary Godot ngoài PATH. Adapter C# chưa được thử bằng .NET.
-- `purpose("...")` và `purpose { ... }` là mục đích của class hoặc hàm (xem `spec/01-language.md`).
-- HumanScript hỗ trợ `extends`, `implements`, `interface`, `abstract` và `override` theo khả năng của từng adapter. Rust dùng `interface` cho trait và `impl Trait for Type` cho triển khai. Editor tra member kế thừa tại nơi khai báo. Đổi quan hệ kế thừa cần chỉnh ở cả hai phía trước khi sync. Xem [cú pháp](spec/01-language.md#inheritance-and-interface-contracts) và [phạm vi adapter](spec/08-target-adapters.md).
-- Các giới hạn khác gồm một module, overload cùng số tham số (SEM002), chưa có rename, và khai báo module thủ công cho file Rust mới trong thư mục con.
-- Nên thêm vào `.gitignore` của project: `.human/journal/` và `.human/stage/` (cục bộ). `.human/baseline.json` và `.human/maps.json` nên được commit.
+`hs init` detects the language, source root and build, then writes `human.manage`, `human.rules`, project context and agent instructions. For an existing project, it also creates `.hs` skeletons from supported native signatures. Replace `CHƯA XÁC NHẬN` or `UNREVIEWED` in a function body with the intended behavior before syncing that function. For an English project scaffold, use `hs init --doc-lang en`. [CLI and storage](spec/11-cli-and-api.md) · [Agent skill](skills/hs/SKILL.md)
 
-Chạy test bằng `npm --prefix tools/hs-cli test`. Đặt `PYTHON` trỏ đến Python có PyYAML và jsonschema để kiểm tra manifest theo schema. Ca kiểm thử GDScript cần lệnh `godot` hoặc `HS_GODOT_BIN`.
+| Command | What it does |
+| --- | --- |
+| `hs status` | Show project state and suggested next steps |
+| `hs doctor` | Check tools and project files |
+| `hs sync a2b` | Preview HumanScript → native |
+| `hs sync b2a` | Preview native → HumanScript for a bidirectional project |
+| `hs sync both` | Preview changes from both sides of a bidirectional project |
+| `hs run` | Validate or launch the native project according to its adapter |
+| `hs skill update` | Refresh the project's copy of the HumanScript agent skill |
 
-### Dùng CodeGraph với bot dịch Java
+The accepted baseline lives in `.human/baseline.json`. Keep it and `.human/maps.json` with the project. `human.manage` selects the sync direction. `FORWARD` allows only `a2b`, while `BIDIRECTIONAL` allows both directions. The CLI surfaces competing edits to a member as a conflict. A metadata-only change can update the baseline without a provider call. A function's `purpose` is optional context.
 
-Nếu máy đã có [CodeGraph](https://github.com/colbymchenry/codegraph), chạy các lệnh sau trong thư mục có `human.manage`.
+During apply, a second provider call checks the translation by default. If it reports `GEN002`, read the affected member and the reason for rejection in the CLI output. Exit code 2 covers translation and parse errors, 3 covers conflicts and stale plans, 4 covers native build or test failures, and 7 covers provider or I/O failures. A rejected apply leaves the accepted artifacts in place. [CLI exit codes](spec/11-cli-and-api.md) · [Security and testing](spec/10-testing-security.md)
+
+### Use CodeGraph with Java
+
+With CodeGraph installed, run these commands in the directory that contains `human.manage`.
 
 ```sh
 codegraph init -i
 hs sync a2b
-HS_CODEGRAPH=1 hs sync a2b --apply --plan PLAN_ID --provider claude
+HS_CODEGRAPH=1 hs sync a2b --apply --plan PLAN_ID --provider codex
 ```
 
-Thay `PLAN_ID` bằng ID từ bước preview. Khi dịch một hàm đã có bản Java, `hs` ưu tiên chữ ký của các hàm Java mà CodeGraph tìm thấy trong lời gọi của hàm đó. Mỗi chữ ký được lấy từ lần quét source hiện tại trong module. Ví dụ, khi dịch `GoogleService.connect`, bot có thể thấy `HttpService.get/1` dù lời gọi viết là `http.get(...)`. Dùng `codegraph sync` để cập nhật chỉ mục local và thêm `.codegraph/` vào `.gitignore` của dự án.
+Replace `PLAN_ID` with the ID from the preview. The provider receives the changed member pair and bounded relevant context. CodeGraph helps resolve Java calls so the translator and the verification call can see related signatures. Use `codegraph sync` to refresh the local index and add `.codegraph/` to the project's `.gitignore`.
 
-## Đồng bộ trước khi chạy
+### Sync before running
 
-Thêm ở cấp ngoài cùng của `human.manage`:
+To opt in, list the providers in priority order in `human.manage`, for example `provider: [codex, claude, agy]`, and run `hs autosync --true` once for this checkout. The first authorization also checks pending changes. After that, `hs run` syncs through the same comparison and native gates before launching. It tries the next authorized provider if the current provider is unavailable or the request fails. Conflicts, rejected translations and native validation failures stop the run.
 
-```yaml
-autosync: true
-provider: [codex, claude, agy]
-```
+Use `hs autosync --false` to turn it off and revoke local provider authorization. `hs run --no-sync` uses the accepted native code for that invocation. IDE actions can show or change the setting and recommend a sync. Provider authorization uses the CLI. Native IDE Run configurations launch the selected native target. [Sync before run](spec/04-sync.md#opt-in-forward-sync-before-run)
 
-Thứ tự ưu tiên tính từ trái sang phải, bắt đầu ở index `0`. Cấu hình trên ưu tiên `codex`, rồi `claude`, rồi `agy`. Có thể dùng một tên, ví dụ `provider: codex`.
+## Targets and project layout
 
-Chạy `/hs autosync --true` trong agent CLI đã nạp skill hoặc `hs autosync --true` từ terminal để cấp quyền cho danh sách này trên máy và đồng bộ các thay đổi đang chờ. Sau đó `/hs run` hoặc `hs run` gọi trực tiếp CLI của provider khi có thay đổi cần dịch, kiểm tra bản dịch và mã native rồi mới chạy. Provider kế tiếp được thử khi CLI trước không khả dụng hoặc gọi thất bại. Xung đột, bản dịch sai ý định hoặc build lỗi sẽ dừng lệnh. Khi sửa danh sách để thêm provider, chạy lại `hs autosync --true` để cấp quyền cho tên mới.
+The CLI supports a single native module in Java, JavaScript, TypeScript, Python, Rust, GDScript, C# or Swift. Supported declarations and validation depend on the adapter. Rust uses Cargo and supports top-level module files. For a custom layout, use `hs init --target LANG --src PATH`. Maven and Gradle validation runs offline after opting into the project build with `--allow-project-build`. Use the normal framework and IDE launchers for framework apps. [Target adapters and limits](spec/08-target-adapters.md)
 
-`/hs autosync --false` hoặc `hs autosync --false` tắt chế độ và thu hồi quyền cục bộ. Khi tắt, `hs run` chạy mã native hiện có và `hs sync` là bước riêng. Trong VS Code, dùng **Get Auto Sync**, **Set Auto Sync** và **Recommend Sync**. Khi lưu file với autosync bật, extension tự ghi nhận thay đổi comment hoặc `purpose`. Thay đổi logic sẽ hiện plan để xem trước. Việc cấp quyền gọi provider thực hiện qua CLI. `HS_CONCURRENCY` đặt số tiến trình dịch hoặc đối chiếu song song, từ 1 đến 32, mặc định 4.
+| Location | What it contains |
+| --- | --- |
+| `human/` and the configured native source root | HumanScript and the linked native code |
+| `human.manage`, `human.rules`, `project.context.md` | Build, sync policy and relevant project conventions |
+| `.human/baseline.json` and `.human/maps.json` | Accepted state and member mappings |
+| [`spec/`](spec/) and [`contracts/`](contracts/) | Language, compiler, debugger and data contracts |
+| [`examples/`](examples/) and [`playground/`](playground/) | Golden fixtures and runnable examples |
+| [`implementation/`](implementation/) | Roadmap and tickets |
 
-### Debug từ HumanScript
-
-Trong VS Code, dùng **HumanScript: Debug Project** để đặt breakpoint từ `.hs`, xem call stack, thread và biến của runtime. Khi dòng có bản đồ Steps đã duyệt, khung **HumanScript Steps** hiển thị từng thao tác, giá trị tại điểm dừng và link mở source native. [Hướng dẫn và yêu cầu theo ngôn ngữ](tools/vscode-humanscript/README.md). [Kết quả kiểm thử](VALIDATION.md).
-
-## Dùng với project có framework
-
-Chạy `hs init --dry-run` trong thư mục dự án để xem ngôn ngữ, source root và build được phát hiện. Chạy `hs init` để nhập source vào `human/`. Với layout riêng, chọn module bằng `hs init --target <ngôn-ngữ> --src <thư-mục>`. Framework chưa nhận diện vẫn đồng bộ qua adapter ngôn ngữ.
-
-`project.context.md` lưu ví dụ cặp file, đường dẫn cấu hình native và thông tin build hoặc entry point. Agent tra `.human/maps.json` theo ID member để lấy mapping đã chấp nhận mới nhất và dùng `human.manage` để đọc cấu hình sync. Dự án đã init có thể cập nhật hướng dẫn bằng `hs skill update`.
-
-Skill `hs` hướng dẫn agent đọc manifest và cấu hình dự án hiện có, hoặc tạo scaffold theo framework bạn chọn. Agent hỏi khi cần xác định framework để tạo hoặc chạy dự án. FastAPI có thể chạy trong môi trường native bằng `uv run fastapi dev`. Với LangChain, dùng entry point Python của dự án, ví dụ `uv run python -m app.main`. Spring Boot chạy từ IntelliJ hoặc Maven/Gradle. `hs run --allow-project-build` chạy kiểm tra Maven/Gradle offline sau khi build được duyệt. Với Swift, `--swift-sdk macosx` hoặc `--swift-sdk iphonesimulator` chọn SDK kiểm tra kiểu. Dùng scheme trong Xcode để build và chạy app. [Skill hs](skills/hs/SKILL.md) · [Phạm vi adapter](spec/08-target-adapters.md)
-
-## Tài liệu
-| File | Nội dung |
-|---|---|
-| spec/00-decisions.md | Các quyết định, phạm vi MVP và mặc định đề xuất |
-| spec/01-language.md | Syntax, grammar, types, prose, diagnostics |
-| spec/02-compiler.md | Parse, index, AI lowering, validation, incremental build |
-| spec/03-ir-and-mapping.md | Human → Steps → Code/IR → Native, ID, source maps |
-| spec/04-sync.md | Forward, bidirectional, adopt, conflicts, journal |
-| spec/05-manager.md | YAML, framework, lib, package manager, config, modules |
-| spec/06-recommendation-lsp.md | Autocomplete, project index, language server |
-| spec/07-debugger.md | DAP, JDI, breakpoints, stepping, runtime evidence |
-| spec/08-target-adapters.md | Java/Spring Boot, Rust, Go, Godot |
-| spec/09-plugins.md | IntelliJ, VS Code, Maven, agent/MCP |
-| spec/10-testing-security.md | Tests, acceptance, sandbox, privacy, permissions |
-| spec/11-cli-and-api.md | CLI, exit codes, DTOs, persistence, extension contracts |
-| spec/12-agent-integration.md | Provider interface, skill execution, orchestration |
-| contracts/ | JSON Schema contracts for implementation and agent output |
-| examples/ | Golden fixture + multi-module Spring Boot/Godot configuration |
-| skills/ | Portable Agent Skills, one folder per workflow |
-| implementation/ | Roadmap, ticket dependencies, agent handoff |
-
-## Status
-Repo có CLI, mã nguồn extension VS Code, fixtures và validator. Debugger HumanScript và các lệnh đề xuất khác được theo dõi trong roadmap. [Kiểm thử thực tế](VALIDATION.md) · [Roadmap](implementation/ROADMAP.md)
+Run `npm --prefix tools/hs-cli test` for the CLI checks and `python3 tools/validate_kit.py` for the kit schemas and fixtures. The validator requires PyYAML and jsonschema. A few target checks require their own toolchains. [Validation results](VALIDATION.md)

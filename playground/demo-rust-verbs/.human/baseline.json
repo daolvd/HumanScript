@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "module": "app",
+  "H": {
+    "classifier.score/2": {
+      "file": "human/classifier.hs",
+      "hash": "fecd116d52fa509980185e75630daa3df93b2c7d58bb281a2d66be6be573b217",
+      "logic": "fecd116d52fa509980185e75630daa3df93b2c7d58bb281a2d66be6be573b217"
+    },
+    "main.main/0": {
+      "file": "human/main.hs",
+      "hash": "a85f09d3a3f7a80f38286c75b68377ca00e1600f48cff25f012d0b6d59c4d604",
+      "logic": "a85f09d3a3f7a80f38286c75b68377ca00e1600f48cff25f012d0b6d59c4d604"
+    }
+  },
+  "N": {
+    "classifier.score/2": {
+      "file": "src/classifier.rs",
+      "hash": "21f25cdd6a31fac5829e1640c2a80357241f1672e326fd3f2b05c123eb1e584a",
+      "logic": "21f25cdd6a31fac5829e1640c2a80357241f1672e326fd3f2b05c123eb1e584a"
+    },
+    "main.main/0": {
+      "file": "src/main.rs",
+      "hash": "ec7d30696175899b339928829ca94c498d8a00ce58129c5bec039243acd766a4",
+      "logic": "ec7d30696175899b339928829ca94c498d8a00ce58129c5bec039243acd766a4"
+    }
+  },
+  "hierarchy": {
+    "H": {},
+    "N": {}
+  }
+}
