@@ -50,6 +50,7 @@ Commands:
   autosync --true or --false   enable and check pending HumanScript changes, or switch to manual sync
   run    compile the native module and run a file's class (hs run [file])
   status where the project stands and what to do next (no agent calls)
+  ide refresh [ROOT]   request updated sync diagnostics for open editor files
   skill  hs skill update: refresh the project's copy of the /hs skill from the kit
   doctor check tools (node, the project's language toolchain, agents) and the project files, in plain words
   lsp    run the language server over stdio (used by the VS Code extension)

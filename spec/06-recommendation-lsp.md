@@ -7,6 +7,8 @@ Given cursor, local variables, expected return, project lib/profile and phrase, 
 ## LSP
 Implement standard initialize, textDocument/didOpen/change/save/close, completion, hover, definition, references, rename, documentSymbol, diagnostics, codeAction, signatureHelp, semanticTokens, inlayHint (optional). Keep unsaved buffer revision separate; requests versioned and cancellation supported. Diagnostics HS span + related native span; show inferred input type, real signature, effects and source provenance in hover. Rename preview across both sources; apply as one reviewed transaction. Completion returns edits for imports only if resolved. Custom requests `human/views`, `human/origins`, `human/impact`, `human/syncPreview`, `human/compilePreview`; use JSON-RPC, stable schema and capability negotiation. Compiler services independent of editor.
 
+The language server republishes diagnostics for open files when the project's accepted baseline changes. `hs ide refresh [ROOT]` also requests a diagnostic refresh after an external sync, including a no-op. The request writes a local marker under `.human/run/`. Diagnostic ranges use the current editor buffers, including unsaved changes.
+
 ## Scale
 Index entire project deterministically; AI sees small context packet per function. Benchmark 5k/50k synthetic symbols; measure index time, peak RSS, completion latency, model input tokens, dirty function invalidations. No quality claim until benchmark. For reflective frameworks, use profile + native analysis and conservatively report uncertain edges.
 

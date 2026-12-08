@@ -148,6 +148,66 @@ test('hover shows the counterpart and sync status', async (t) => {
   c.close();
 });
 
+test('an external IDE refresh republishes diagnostics from disk and preserves unsaved buffers', { timeout: 10000 }, async (t) => {
+  const root = makeProject(t);
+  const c = await openClient(t, root);
+  const human = path.join(root, 'human', 'Calc.hs');
+  const native = path.join(root, 'src', 'Calc.java');
+  const uri = open(c, human);
+  const otherUri = open(c, path.join(root, 'human', 'Helper.hs'));
+  await c.diagnosticsFor(uri);
+  await c.diagnosticsFor(otherUri);
+
+  const text = fs.readFileSync(human, 'utf8');
+  c.notify('textDocument/didChange', { textDocument: { uri, version: 2 }, contentChanges: [{ text: text + '{' }] });
+  await c.request('textDocument/hover', { textDocument: { uri }, position: posOf(human, 'add(', 1) });
+  assert.ok(c.diagnostics.get(uri).some(({ code }) => code === 'SYN001'));
+  const original = fs.readFileSync(native, 'utf8');
+  fs.writeFileSync(native, original.replace('a + b', 'a - b'));
+
+  function requestRefresh() {
+    c.diagnostics.delete(uri);
+    c.diagnostics.delete(otherUri);
+    const result = spawnSync(process.execPath, [BIN, 'ide', 'refresh', root], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /refresh requested/);
+  }
+
+  requestRefresh();
+  const warnings = await c.diagnosticsFor(uri);
+  assert.ok(warnings.some(({ code }) => code === 'SYNC003'));
+  assert.ok(warnings.some(({ code }) => code === 'SYN001'));
+  assert.equal(fs.readFileSync(human, 'utf8'), text);
+  await c.diagnosticsFor(otherUri);
+  assert.ok(c.diagnostics.has(otherUri));
+
+  fs.writeFileSync(native, original);
+  requestRefresh();
+  const refreshed = await c.diagnosticsFor(uri);
+  assert.ok(refreshed.some(({ code }) => code === 'SYN001'));
+  assert.ok(!refreshed.some(({ code }) => code === 'SYNC003'));
+  c.close();
+});
+
+test('an accepted CLI sync clears published drift without an editor event', { timeout: 10000 }, async (t) => {
+  const root = makeProject(t);
+  const native = path.join(root, 'src', 'Calc.java');
+  const original = fs.readFileSync(native, 'utf8');
+  fs.writeFileSync(native, original.replace('return a + b;', 'return a + b; // Add both values.'));
+  const c = await openClient(t, root);
+  const uri = open(c, path.join(root, 'human', 'Calc.hs'));
+  assert.ok((await c.diagnosticsFor(uri)).some(({ code }) => code === 'SYNC003'));
+
+  c.diagnostics.delete(uri);
+  const synced = spawnSync(process.execPath, [BIN, 'sync'], { cwd: root, encoding: 'utf8' });
+  assert.equal(synced.status, 0, synced.stderr);
+  assert.match(synced.stdout, /Baseline updated/);
+  const refreshed = await c.diagnosticsFor(uri);
+  assert.ok(c.diagnostics.has(uri));
+  assert.ok(!refreshed.some(({ code }) => code === 'SYNC003'));
+  c.close();
+});
+
 test('completion offers classes and members from both sides', async (t) => {
   const root = makeProject(t);
   const c = await openClient(t, root);

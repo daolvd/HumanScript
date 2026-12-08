@@ -13,6 +13,7 @@ Locate HumanScript kit root; read AGENTS.md and spec/00-decisions.md. Read these
 3. Implementation-only native changes refresh mapping after validation; behavior changes produce Human proposal requiring review.
 4. Merge disjoint edits only if verified; overlapping or uncertain changes become conflict with both diffs and baseline. No last-write-wins.
 5. Stage and validate; compare workspace revision before commit; journal publication and update baseline last. Report both sides and unresolved conflicts.
+6. After a successful actual sync, run `hs ide refresh` in the same project, including when sync had no changes. Use `hs ide refresh PATH` when sync used `--dir PATH`.
 
 ## Output
 Per-symbol changes, conflicts, mapping or lock updates, and validation evidence.

@@ -2,14 +2,22 @@
 
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { safeProjectPath, checkRelPath } = require('./project');
-const { Diag } = require('./util');
-const { Server, projectRootFor } = require('./lsp');
+const { safeProjectPath, checkRelPath, loadProject } = require('./project');
+const { Diag, writeAtomic } = require('./util');
+const { Server, projectRootFor, EDITOR_REFRESH_PATH } = require('./lsp');
 const { readDebugSnapshot, checkDebugSnapshot } = require('./debug');
 
-/** Read-only JSON for IDEs which do not expose custom LSP requests. Positions are zero-based. */
+/** Local IDE commands. Positions are zero-based. */
 function ideCommand(args, out) {
   const [action, dir, file, lineValue, columnValue] = args;
+  if (action === 'refresh') {
+    if (args.length > 2) throw new Diag(64, 'usage: hs ide refresh [ROOT]');
+    const root = fs.realpathSync(dir ?? '.');
+    loadProject(root);
+    writeAtomic(safeProjectPath(root, EDITOR_REFRESH_PATH), '');
+    out.write('Editor diagnostics refresh requested.\n');
+    return 0;
+  }
   if (action === 'editor') return editorCommand(args, out);
   if (!['counterpart', 'steps', 'frame'].includes(action) || args.length !== 5 ||
       ![lineValue, columnValue].every((value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {

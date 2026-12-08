@@ -1,6 +1,8 @@
 # 11 — CLI, service interfaces and storage
 The current Node CLI supports `hs init`, `hs sync`, `hs autosync`, `hs run`, `hs status`, `hs doctor`, `hs skill update` and `hs lsp`. `hs init` can adopt a supported native source tree when framework detection yields no match. Its project context records example file pairs, configuration paths and verified build metadata. `.human/maps.json` stores accepted member-to-file mappings. Translation requests draw the file pair for the requested member from the sync plan.
 
+`hs ide refresh [ROOT]` requests fresh diagnostics from running HumanScript language servers for the project. It writes a local marker and returns once the request is recorded. The command uses no provider and does not run sync or build the project.
+
 `hs sync b2a --adopt` includes method skeletons from `hs init` whose HumanScript and native members still match the baseline. Use `--preview` to list affected members and see counts for scanned source files, recognized function bodies and unsupported entries by file. Sync uses the standard translation comparison and staged native checks before writing HumanScript, the baseline and member mappings. The generated descriptions represent observed behavior and need human review before they are used as intent.
 
 Adopted bodies describe inputs, decisions, results and effects in the project's everyday language. Java-style statements can express exact rules in the same body. Preserve observable limits, failures, defaults and effects. Include machine details when the behavior depends on them. Equivalent HumanScript type names describe the input and result contract. Native rules, such as saturation on overflow, still need to be expressed in the body.

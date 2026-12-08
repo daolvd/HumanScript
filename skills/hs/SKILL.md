@@ -3,7 +3,7 @@ name: hs
 description: Adopt an existing project, scaffold a new project, synchronize HumanScript and native code, or run the native project from Claude Code, Codex or AGY. Use for "/hs init", "/hs sync", "/hs autosync --true", "/hs autosync --false" or "/hs run".
 argument-hint: "init | sync a>b|b>a|a<>b|get|set|recommend | autosync --true|--false | run [file] [--provider claude|codex|agy] [--no-sync] [-- args]"
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 # hs
 
@@ -46,6 +46,7 @@ Forward options the user supplies as given.
 7. A HumanScript member that still has a `CHƯA XÁC NHẬN` / `UNREVIEWED` line (body or purpose) is blocked and never sent to an agent. Ask the user to write the real text; do not fill it in for them.
 8. For each member that needs translation, sync calls the provider to translate it and makes a separate call to check it against the source. Use `--no-verify` only when the user explicitly requests it. If that comparison reports GEN002, report its issues and leave accepted files unchanged. Staged native validation still runs. Use `hs run` to launch the application.
 9. The apply output prints each member it wrote (`--- written ...`). Show it to the user.
+10. After a successful actual sync (exit 0), including when there were no changes, run `hs ide refresh` from the same project root. This requests fresh warnings in open editors without re-running sync or calling a provider. When sync used `--dir PATH`, use `hs ide refresh PATH`.
 
 ## Enable autosync and run
 1. On explicit `/hs autosync --true`, read `human.manage`. If `provider` is present, run `hs autosync --true` to authorize the listed providers for this checkout on this machine. If it is absent, pass `--provider claude`, `--provider codex` or `--provider agy` for the current agent. Ask which one to use only if the current agent is unclear. The command attempts a forward sync immediately. `/hs autosync --false` disables it and removes the local authorization.

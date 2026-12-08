@@ -20,6 +20,8 @@ const { formatIndentation } = require('./editor-format');
 const { proseStyles } = require('./prose-verbs');
 
 const VERSION = '0.1.0';
+const EDITOR_REFRESH_PATH = '.human/run/editor-refresh';
+const SYNC_BASELINE_PATH = '.human/baseline.json';
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 };
 const COMPLETION_KIND = { method: 2, field: 5, variable: 6, class: 7, keyword: 14 };
 const KEYWORDS = [
@@ -106,6 +108,18 @@ function projectRootFor(absFile) {
     if (parent === dir) return null;
     dir = parent;
   }
+}
+
+/** The baseline is replaced last on sync. The refresh marker also covers no-op syncs. */
+function diagnosticRevision(root) {
+  return [SYNC_BASELINE_PATH, EDITOR_REFRESH_PATH].map((rel) => {
+    try {
+      const stat = fs.statSync(path.join(root, rel), { bigint: true, throwIfNoEntry: false });
+      return stat ? `${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}` : '';
+    } catch (e) {
+      return '';
+    }
+  }).join('|');
 }
 
 /**
@@ -283,7 +297,8 @@ function encodeTokens(text, spans) {
 class Server {
   constructor(send) {
     this.send = send;
-    this.docs = new Map(); // absolute path -> unsaved text
+    this.docs = new Map(); // absolute path -> client buffer
+    this.diagnosticRevisions = new Map();
     this.shutdownRequested = false;
     this.lastIndexError = null;
   }
@@ -342,7 +357,7 @@ class Server {
         this.publish(p.textDocument.uri);
         return undefined;
       case 'textDocument/didClose':
-        this.docs.delete(fileURLToPath(p.textDocument.uri));
+        this.closeDoc(p.textDocument.uri);
         this.notify('textDocument/publishDiagnostics', { uri: p.textDocument.uri, diagnostics: [] });
         return undefined;
       case 'textDocument/definition':
@@ -369,38 +384,68 @@ class Server {
   }
 
   setDoc(uri, text) {
-    this.docs.set(fileURLToPath(uri), text);
+    const abs = fileURLToPath(uri);
+    const root = this.docs.get(abs)?.root ?? projectRootFor(abs);
+    if (root && !this.diagnosticRevisions.has(root)) {
+      this.diagnosticRevisions.set(root, diagnosticRevision(root));
+    }
+    this.docs.set(abs, { uri, root, text });
+  }
+
+  closeDoc(uri) {
+    const abs = fileURLToPath(uri);
+    const doc = this.docs.get(abs);
+    this.docs.delete(abs);
+    if (doc?.root && ![...this.docs.values()].some(({ root }) => root === doc.root)) {
+      this.diagnosticRevisions.delete(doc.root);
+    }
+  }
+
+  refreshDiagnostics() {
+    for (const [root, previous] of this.diagnosticRevisions) {
+      const revision = diagnosticRevision(root);
+      if (revision === previous) continue;
+      this.diagnosticRevisions.set(root, revision);
+      const project = this.diagnosticProject(root);
+      for (const doc of this.docs.values()) {
+        if (doc.root === root) this.publish(doc.uri, project);
+      }
+    }
   }
 
   /** Project context for a document: root, project-relative path, index and text. Null outside a project. */
-  context(uri) {
+  context(uri, project) {
     let abs;
     try {
       abs = fileURLToPath(uri);
     } catch (e) {
       return null;
     }
-    const root = projectRootFor(abs);
+    const root = project?.root ?? projectRootFor(abs);
     if (!root) return null;
     const rel = posix(path.relative(root, abs));
     if (rel.startsWith('..')) return null;
-    const overrides = new Map();
-    for (const [a, text] of this.docs) {
-      if (a.startsWith(`${root}${path.sep}`)) overrides.set(posix(path.relative(root, a)), text);
-    }
-    let index;
-    try {
-      index = buildIndex(root, overrides);
-      this.lastIndexError = null;
-    } catch (e) {
-      this.lastIndexError = e.message;
-      index = null;
-    }
+    const { index, overrides } = project ?? this.diagnosticProject(root);
     const text = overrides.has(rel) ? overrides.get(rel) : exists(abs) ? fs.readFileSync(abs, 'utf8') : null;
     const src = index?.cfg.src;
     const side = index && index.cfg.human && rel.startsWith(`${index.cfg.human}/`) ? 'H'
       : src && (src === '.' ? !rel.includes('/') && rel.endsWith(index.cfg.ext) : rel.startsWith(`${src}/`)) ? 'N' : null;
     return { root, rel, index, text, side, abs };
+  }
+
+  diagnosticProject(root) {
+    const overrides = new Map();
+    for (const [abs, doc] of this.docs) {
+      if (doc.root === root) overrides.set(posix(path.relative(root, abs)), doc.text);
+    }
+    try {
+      const index = buildIndex(root, overrides);
+      this.lastIndexError = null;
+      return { root, overrides, index };
+    } catch (e) {
+      this.lastIndexError = e.message;
+      return { root, overrides, index: null };
+    }
   }
 
   uriFor(root, rel) {
@@ -665,8 +710,8 @@ class Server {
     return actions;
   }
 
-  diagnostics(uri) {
-    const ctx = this.context(uri);
+  diagnostics(uri, project) {
+    const ctx = this.context(uri, project);
     if (!ctx) return [];
     if (!ctx.index) {
       return [{
@@ -711,7 +756,7 @@ class Server {
       const st = memberStatus(index, m.key);
       if (st === 'changed-both') add(a, b, SEVERITY.error, 'SYNC010', 'Xung đột: cả hai bên đã đổi member này. Chọn một bên rồi sync.');
       else if (st === 'changed-human' || (st === 'new' && side === 'H')) {
-        add(a, b, SEVERITY.warning, 'SYNC002', 'Đã sửa trong HumanScript, native chưa cập nhật: đồng bộ bằng hs sync a2b (hoặc /hs run trong Claude Code).');
+        add(a, b, SEVERITY.warning, 'SYNC002', 'Đã sửa trong HumanScript, native chưa cập nhật: chạy hs sync a2b.');
       } else if (st === 'changed-native' || (st === 'new' && side === 'N')) {
         add(a, b, SEVERITY.warning, 'SYNC003', 'Chưa đồng bộ sang human: chạy hs sync b2a.');
       } else if (st === 'removed') {
@@ -732,8 +777,8 @@ class Server {
     return diags;
   }
 
-  publish(uri) {
-    this.notify('textDocument/publishDiagnostics', { uri, diagnostics: this.diagnostics(uri) });
+  publish(uri, project) {
+    this.notify('textDocument/publishDiagnostics', { uri, diagnostics: this.diagnostics(uri, project) });
   }
 }
 
@@ -745,6 +790,8 @@ function serve(input = process.stdin, output = process.stdout) {
     output.write(body);
   };
   const server = new Server(send);
+  // Poll only local metadata. Atomic file replacement works across IDEs and platforms.
+  setInterval(() => server.refreshDiagnostics(), 500).unref();
   let buf = Buffer.alloc(0);
   input.on('data', (chunk) => {
     buf = Buffer.concat([buf, chunk]);
@@ -776,4 +823,4 @@ function serve(input = process.stdin, output = process.stdout) {
   return server;
 }
 
-module.exports = { serve, Server, offsetAt, posAt, wordAt, projectRootFor };
+module.exports = { serve, Server, offsetAt, posAt, wordAt, projectRootFor, EDITOR_REFRESH_PATH };
