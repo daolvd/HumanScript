@@ -535,11 +535,36 @@ test('Rust-backed HumanScript imports a unique constructor from another HumanScr
 
   const items = editor('completion', source('Cat c = new Ca'), { line: 3, character: 18 });
   assert.deepEqual(items.find(({ label }) => label === 'Cat').additionalTextEdits, [edit]);
+  assert.ok(items.every(({ kind }) => kind === 7), 'constructor popup offers types only');
+  const incomplete = 'cat = new Cat';
+  const fullName = editor('completion', source(incomplete), { line: 3, character: 4 + incomplete.length });
+  assert.deepEqual(fullName.find(({ label }) => label === 'Cat'), {
+    label: 'Cat', kind: 7, detail: 'class (human) · human/data/Cat.hs · import Cat',
+    insertText: 'Cat()', additionalTextEdits: [edit],
+  });
+  const header = (line) => `${line}\n${saved}`;
+  for (const line of ['import ', 'import Ca', 'import Cat']) {
+    const candidates = editor('completion', header(line), { line: 0, character: line.length });
+    assert.deepEqual(candidates.map(({ label, insertText, additionalTextEdits }) =>
+      [label, insertText, additionalTextEdits]), [['Cat', 'Cat;', undefined]]);
+  }
+  const suggestions = (text) => editor('highlights', text).filter(({ type }) => type === 'missingImport');
+  const unfinished = source(incomplete);
+  assert.deepEqual(suggestions(unfinished), [{
+    type: 'missingImport', off: unfinished.indexOf('Cat'), len: 3, name: 'Cat',
+    edit: { offset: 0, newText: edit.newText },
+  }]);
+  assert.equal(suggestions(source(statement)).length, 2);
+  assert.deepEqual(suggestions(edit.newText + unfinished), []);
+  assert.deepEqual(suggestions(source(`// ${incomplete}`)), []);
+  assert.deepEqual(suggestions(source(`String s = "${incomplete}";`)), []);
   assert.deepEqual(editor('constructorImports', source(statement), position), [edit]);
   assert.deepEqual(editor('constructorImports', edit.newText + source(statement), { ...position, line: 4 }), []);
   const comment = '// ' + statement;
   assert.deepEqual(editor('constructorImports', source(comment), { ...position, character: 4 + comment.length }), []);
   fs.writeFileSync(path.join(root, 'human', 'Cat.hs'), '/** Another pet. */\nclass Cat {}\n');
   assert.deepEqual(editor('constructorImports', source(statement), position), []);
+  assert.deepEqual(suggestions(unfinished), []);
+  assert.deepEqual(editor('completion', header('import Ca'), { line: 0, character: 9 }), []);
   assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), saved);
 });

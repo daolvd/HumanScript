@@ -92,7 +92,7 @@ function editorCommand(args, out) {
   const ctx = server.context(uri);
   let result = [];
   if (ctx?.side === 'H' && ctx.index) {
-    if (operation === 'highlights') result = server.editorSpans(ctx);
+    if (operation === 'highlights') result = [...server.editorSpans(ctx), ...server.importSuggestions(ctx)];
     if (operation === 'format') result = server.formatting(ctx, options);
     if (operation === 'completion') result = server.completion(uri, position, ctx).items;
     if (operation === 'constructorImports') result = server.constructorImports(ctx, position);

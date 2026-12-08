@@ -15,7 +15,7 @@ const { PLACEHOLDER_RE, exists, posix } = require('./util');
 const { mirrorFile, classShellText } = require('./project');
 const { isBalanced } = require('./scan');
 const { hierarchyIssues, visibleMembers, knownReceiver, hasHierarchy } = require('./hierarchy');
-const { analyzeJavaEditor, importEdit, projectImportNames } = require('./editor-java');
+const { analyzeJavaEditor, importEdit, importHeader, projectImportNames, tokensOf } = require('./editor-java');
 const { formatIndentation } = require('./editor-format');
 const { proseStyles } = require('./prose-verbs');
 const KEYWORDS = require('./editor-keywords.json');
@@ -589,37 +589,54 @@ class Server {
       items.push({ label, kind, detail, ...options });
     };
     const offset = position && ctx.text !== null ? offsetAt(ctx.text, position) : 0;
-    const prefix = /[A-Za-z_]\w*$/.exec((ctx.text || '').slice(0, offset))?.[0] || '';
-    ctx.java = this.javaEditor(ctx);
-    const scoped = offset && this.scopedMembers(ctx, offset - prefix.length);
+    const before = (ctx.text || '').slice(0, offset);
+    const prefix = /[\p{L}_$][\p{L}\p{N}_$]*$/u.exec(before)?.[0] || '';
+    const prefixStart = offset - prefix.length;
+    ctx.java = this.humanEditor(ctx);
+    const lineStart = before.lastIndexOf('\n', prefixStart - 1) + 1;
+    const lineBefore = before.slice(lineStart, prefixStart);
+    const headerTokens = ctx.side === 'H' && /^[ \t]*import[ \t]+$/.test(lineBefore) ? tokensOf(before) : [];
+    const inImport = headerTokens.some(({ word, off }) => word === 'import' && off >= lineStart)
+      && !headerTokens.some(({ word }) => ['{', '}', 'class', 'interface'].includes(word));
+    const newWord = /\bnew\s+$/.exec(before.slice(0, prefixStart));
+    const inConstructor = newWord && ctx.java?.codeOffsets.has(newWord.index);
+    const scoped = !inImport && !inConstructor && offset && this.scopedMembers(ctx, prefixStart);
     if (scoped) {
       for (const m of scoped) push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, `${m.className} · ${m.header}`);
       return { isIncomplete: false, items };
     }
-    for (const binding of ctx.java?.available(offset) ?? []) {
+    const typeOnly = inImport || inConstructor;
+    for (const binding of typeOnly ? [] : ctx.java?.available(offset) ?? []) {
       push(binding.name, binding.kind === 'property' ? COMPLETION_KIND.field : COMPLETION_KIND.variable,
         binding.type || binding.kind, { sortText: `0:${binding.name}` });
     }
-    const prefixStart = offset - prefix.length;
-    const lineBefore = ctx.text?.slice(ctx.text.lastIndexOf('\n', prefixStart - 1) + 1, prefixStart) || '';
-    const inImport = /^\s*import\b/.test(lineBefore);
-    const importContext = prefix && !inImport ? ctx.java || this.humanEditor(ctx) : null;
-    const imports = importContext?.codeOffsets.has(prefixStart) ? projectImportNames(ctx.index, ctx.rel) : null;
+    const imports = typeOnly || ctx.java?.codeOffsets.has(prefixStart) || ctx.java?.importReferences.has(prefixStart)
+      ? projectImportNames(ctx.index, ctx.rel) : null;
+    const suffix = ctx.text?.slice(offset).replace(/^[\p{L}\p{N}_$]+/u, '') ?? '';
+    const importSource = inImport
+      ? ctx.text.slice(0, lineStart) + ctx.text.slice(offset).replace(/^[^\n]*\n?/, '') : ctx.text;
+    const header = imports && importHeader(importSource);
     for (const s of ['H', 'N']) {
       for (const t of ctx.index[s].types.values()) {
         if (t.kind === 'trait-impl') continue;
-        const edit = imports?.has(t.name) && importEdit(ctx.text, t.name);
-        const options = edit && edit.offset < prefixStart
-          ? { additionalTextEdits: [{ range: rangeOf(ctx.text, edit.offset, edit.offset), newText: edit.newText }] }
-          : undefined;
+        if (inConstructor && t.kind === 'interface') continue;
+        const edit = imports?.has(t.name) && header.edit(t.name);
+        if (inImport && !edit) continue;
+        const options = {};
+        if (edit && !inImport && edit.offset <= prefixStart) {
+          options.additionalTextEdits = [{ range: rangeOf(ctx.text, edit.offset, edit.offset), newText: edit.newText }];
+        }
+        if (inConstructor && !/^\s*\(/.test(suffix)) options.insertText = `${t.name}()`;
+        if (inImport && !/^[ \t]*;/.test(suffix)) options.insertText = `${t.name};`;
         const detail = `${t.kind} (${LABEL[s]}) · ${t.file}`;
-        push(t.name, COMPLETION_KIND.class, options ? `${detail} · import ${t.name}` : detail, options);
+        push(t.name, COMPLETION_KIND.class, options.additionalTextEdits ? `${detail} · import ${t.name}` : detail, options);
       }
+      if (typeOnly) continue;
       for (const m of ctx.index[s].members.values()) {
         push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, m.header);
       }
     }
-    if (ctx.side === 'H') for (const k of KEYWORDS) push(k, COMPLETION_KIND.keyword, 'HumanScript');
+    if (ctx.side === 'H' && !typeOnly) for (const k of KEYWORDS) push(k, COMPLETION_KIND.keyword, 'HumanScript');
     return { isIncomplete: false, items };
   }
 
@@ -631,6 +648,20 @@ class Server {
     if (ctx.side !== 'H' || ctx.text === null) return null;
     const types = new Set([...ctx.index.H.types.keys(), ...ctx.index.N.types.keys()]);
     return analyzeJavaEditor(ctx.text, ctx.rel, types);
+  }
+
+  importSuggestions(ctx) {
+    const references = this.humanEditor(ctx)?.importReferences;
+    if (!references?.size) return [];
+    const names = projectImportNames(ctx.index, ctx.rel);
+    const header = importHeader(ctx.text);
+    const suggestions = [];
+    for (const [off, name] of references) {
+      if (!names.has(name)) continue;
+      const edit = header.edit(name);
+      if (edit && edit.offset < off) suggestions.push({ type: 'missingImport', off, len: name.length, name, edit });
+    }
+    return suggestions;
   }
 
   constructorImports(ctx, position) {

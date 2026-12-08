@@ -54,6 +54,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
   const bindings = [];
   const scopes = [];
   const codeOffsets = new Set();
+  const importReferences = new Map();
   const prose = [];
   let depth = 0;
   for (const t of tokens) {
@@ -72,7 +73,18 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
     mark(token, kind, 1);
   }
   function markTypes(types) {
-    for (const t of types) if (TYPE_NAME.test(t.word) || knownTypes.has(t.word)) mark(t, 'class');
+    for (const [i, t] of types.entries()) {
+      if (!TYPE_NAME.test(t.word) && !knownTypes.has(t.word)) continue;
+      mark(t, 'class');
+      if (types[i - 1]?.word !== '.') importReferences.set(t.off, t.word);
+    }
+  }
+  function recordConstructors(row) {
+    for (const [i, token] of row.entries()) {
+      if (row[i - 1]?.word === 'new' && ID.test(token.word) && row[i + 1]?.word !== '.') {
+        importReferences.set(token.off, token.word);
+      }
+    }
   }
 
   for (const type of scan.types) {
@@ -80,6 +92,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
     const name = header.find((t) => t.word === type.name);
     markTypes(header);
     mark(name, 'class', 1);
+    if (name) importReferences.delete(name.off);
   }
   for (const member of scan.members) {
     for (const offset of member.elseArrows ?? []) elseArrows.add(member.start + offset);
@@ -93,6 +106,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
         for (const token of rows) codeOffsets.add(token.off);
         bind(declaration.name, 'property', declaration.base, owner.bodyOpen, owner.bodyClose);
         markTypes(declaration.types);
+        recordConstructors(rows);
       }
       continue;
     }
@@ -168,6 +182,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
         bind(decl.name, 'variable', decl.base, decl.name.end, ends.get(block) ?? scope.end);
         markTypes(decl.types);
       }
+      recordConstructors(row);
       for (const [i, token] of row.entries()) {
         codeOffsets.add(token.off);
         if (!ID.test(token.word) || roles.has(token.off) || CONTROL.has(token.word)) continue;
@@ -197,27 +212,32 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
     }
     resolveRow({ word: '' });
   }
-  return { roles, available, codeOffsets, prose, elseArrows };
+  return { roles, available, codeOffsets, importReferences, prose, elseArrows };
 }
 
-function importEdit(text, name) {
+function importHeader(text) {
   // The header starts after an optional package declaration, before the first class purpose/doc.
   // Work on tokens so that declarations in comments or strings are ignored.
   const tokens = tokensOf(text).filter((t) => t.word !== '\n');
   let i = 0;
   let anchor = 0;
+  const imported = new Set();
   while (['package', 'import'].includes(tokens[i]?.word)) {
     const keyword = tokens[i++];
     const first = i;
     while (tokens[i] && !/[\r\n]/.test(text.slice(tokens[i - 1].end, tokens[i].off)) && tokens[i].word !== ';') i++;
-    if (keyword.word === 'import' && i === first + 1 && tokens[first].word === name) return null;
+    if (keyword.word === 'import' && i === first + 1) imported.add(tokens[first].word);
     const end = tokens[i]?.word === ';' ? tokens[i++].end : tokens[i - 1].end;
     const newline = text.indexOf('\n', end);
     anchor = newline >= 0 && (!tokens[i] || tokens[i].off > newline) ? newline + 1 : end;
   }
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const prefix = anchor && text[anchor - 1] !== '\n' ? eol : '';
-  return { offset: anchor, newText: `${prefix}import ${name};${eol}` };
+  return { edit: (name) => imported.has(name) ? null : { offset: anchor, newText: `${prefix}import ${name};${eol}` } };
+}
+
+function importEdit(text, name) {
+  return importHeader(text).edit(name);
 }
 
 function projectImportNames(index, rel) {
@@ -236,4 +256,4 @@ function projectImportNames(index, rel) {
     && !found.some((f) => f.file === rel)).map(([name]) => name));
 }
 
-module.exports = { analyzeJavaEditor, importEdit, projectImportNames, tokensOf };
+module.exports = { analyzeJavaEditor, importEdit, importHeader, projectImportNames, tokensOf };

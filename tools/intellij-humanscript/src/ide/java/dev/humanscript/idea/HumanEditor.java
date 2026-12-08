@@ -10,6 +10,7 @@ import com.intellij.codeInsight.lookup.AutoCompletionPolicy;
 import com.intellij.codeInsight.completion.CompletionContributor;
 import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.completion.CompletionResultSet;
+import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.template.TemplateManager;
@@ -121,6 +122,16 @@ public final class HumanEditor {
                 if (start < 0 || start >= end || end > file.getTextLength()) {
                     continue;
                 }
+                if ("missingImport".equals(span.get("type").getAsString())) {
+                    String name = span.get("name").getAsString();
+                    var edit = span.getAsJsonObject("edit");
+                    holder.newAnnotation(HighlightSeverity.WEAK_WARNING, "Missing import for " + name)
+                        .range(new TextRange(start, end))
+                        .withFix(new ImportClass(name, result.snapshot.text, edit.get("offset").getAsInt(),
+                            edit.get("newText").getAsString()))
+                        .create();
+                    continue;
+                }
                 Style style = switch (span.get("type").getAsString()) {
                     case "class" -> new Style(JavaHighlightingColors.CLASS_NAME_ATTRIBUTES, 0x286f64, 0x59bdad);
                     case "method" -> {
@@ -147,6 +158,20 @@ public final class HumanEditor {
         }
     }
 
+    private record ImportClass(String name, String source, int offset, String importText)
+            implements IntentionAction, DumbAware {
+        @Override public @NotNull String getText() { return "Import class '" + name + "'"; }
+        @Override public @NotNull String getFamilyName() { return "Import HumanScript class"; }
+        @Override public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile file) {
+            return editor != null && file != null && file.isValid() && editor.getDocument().isWritable()
+                && source.contentEquals(editor.getDocument().getCharsSequence());
+        }
+        @Override public void invoke(@NotNull Project project, Editor editor, PsiFile file) {
+            if (isAvailable(project, editor, file)) editor.getDocument().insertString(offset, importText);
+        }
+        @Override public boolean startInWriteAction() { return true; }
+    }
+
     private record Style(TextAttributesKey key, int light, int dark) {
         TextAttributes attributes() {
             var scheme = EditorColorsManager.getInstance().getGlobalScheme();
@@ -162,15 +187,24 @@ public final class HumanEditor {
     }
 
     public static final class AutoPopup extends TypedHandlerDelegate {
+        private static final java.util.regex.Pattern TYPE_CONTEXT =
+            java.util.regex.Pattern.compile("(?:^\\s*import|.*\\bnew)[ \\t]*");
+
         @Override public @NotNull Result checkAutoPopup(char character, @NotNull Project project,
                 @NotNull Editor editor, @NotNull PsiFile file) {
             if (file.getFileType() == HumanFileType.INSTANCE
-                && (character == '.' || Character.isJavaIdentifierPart(character))) {
+                && (character == '.' || Character.isJavaIdentifierPart(character)
+                    || (character == ' ' && isTypeContext(editor.getDocument(), editor.getCaretModel().getOffset())))) {
                 AutoPopupController.getInstance(project).scheduleAutoPopup(editor,
                     position -> position.getFileType() == HumanFileType.INSTANCE);
                 return Result.STOP;
             }
             return Result.CONTINUE;
+        }
+
+        private static boolean isTypeContext(Document document, int offset) {
+            int lineStart = document.getLineStartOffset(document.getLineNumber(offset));
+            return TYPE_CONTEXT.matcher(document.getCharsSequence()).region(lineStart, offset).matches();
         }
 
         @Override public @NotNull Result charTyped(char character, @NotNull Project project,
@@ -227,7 +261,7 @@ public final class HumanEditor {
             String prefix = text.subSequence(prefixStart, offset).toString();
             CompletionResultSet matches = result.withPrefixMatcher(prefix);
             boolean memberAccess = prefixStart > 0 && text.charAt(prefixStart - 1) == '.';
-            if (!memberAccess) {
+            if (!memberAccess && !AutoPopup.isTypeContext(document, prefixStart)) {
                 for (String keyword : KEYWORDS) {
                     matches.addElement(AutoCompletionPolicy.NEVER_AUTOCOMPLETE.applyPolicy(
                         LookupElementBuilder.create(keyword).bold().withTailText("  HumanScript", true)));
@@ -249,20 +283,34 @@ public final class HumanEditor {
                 JsonObject item = element.getAsJsonObject();
                 int kind = item.get("kind").getAsInt();
                 if (kind == 14) continue; // Built-in keywords are available without a CLI round trip.
-                LookupElementBuilder lookup = LookupElementBuilder.create(item.get("label").getAsString())
-                    .withIcon(icon(kind));
+                String label = item.get("label").getAsString();
+                String insertionText = item.has("insertText") ? item.get("insertText").getAsString() : label;
+                LookupElementBuilder lookup = LookupElementBuilder.create(insertionText).withIcon(icon(kind));
                 if (item.has("detail")) {
                     lookup = lookup.withTailText("  " + item.get("detail").getAsString(), true);
                 }
+                int importOffset = -1;
+                String importText = null;
                 if (item.has("additionalTextEdits")) {
                     JsonObject edit = item.getAsJsonArray("additionalTextEdits").get(0).getAsJsonObject();
                     JsonObject start = edit.getAsJsonObject("range").getAsJsonObject("start");
-                    int insertionOffset = document.getLineStartOffset(start.get("line").getAsInt()) + start.get("character").getAsInt();
-                    String previousHeader = snapshot.text.substring(0, insertionOffset);
-                    String newText = edit.get("newText").getAsString();
+                    importOffset = document.getLineStartOffset(start.get("line").getAsInt()) + start.get("character").getAsInt();
+                    importText = edit.get("newText").getAsString();
+                }
+                boolean parentheses = insertionText.endsWith("()");
+                boolean terminator = insertionText.endsWith(";");
+                if (importText != null || parentheses || terminator) {
+                    int insertionOffset = importOffset;
+                    String newText = importText;
+                    String previousHeader = insertionOffset < 0 ? null : snapshot.text.substring(0, insertionOffset);
                     lookup = lookup.withInsertHandler((context, selected) -> {
                         Document current = context.getDocument();
-                        if (insertionOffset <= context.getStartOffset()
+                        if (parentheses) {
+                            if (context.getCompletionChar() == '(') context.setAddCompletionChar(false);
+                            context.getEditor().getCaretModel().moveToOffset(context.getTailOffset() - 1);
+                        }
+                        if (terminator && context.getCompletionChar() == ';') context.setAddCompletionChar(false);
+                        if (newText != null && insertionOffset <= context.getStartOffset()
                             && current.getText(new TextRange(0, insertionOffset)).equals(previousHeader)
                             && !current.getText().startsWith(newText, insertionOffset)) {
                             current.insertString(insertionOffset, newText);
