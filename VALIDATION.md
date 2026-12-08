@@ -394,3 +394,28 @@ Updated CLI provider routing and diagnostics, the agent skill, regression tests,
 Updated the agent skill, bilingual README and workflow guides, and the sync and CLI specs. The skill now reviews and applies routine sync requests within one turn. Rendering and comparison use the selected provider CLI. This pass tested the CLI sequence with stubs and previewed the real Rust workspace. It made no live provider request and left the pending Rust change untouched. No new production helpers.
 
 The staged sync changes were tested separately from the local drafts before commit. The CLI suite exited 0 with 127 passes and one Godot skip. All 10 VS Code debugger tests and the kit validator exited 0. CLI log `/private/tmp/hs-sync-commit-cli.log`.
+
+## IntelliJ Sync toolbar on verb-detector (2026-12-08)
+
+| Attempt | Result |
+| --- | --- |
+| Installed HumanScript plugin, version 0.1.0 | The installed JAR lacked the `HumanScript.Sync` action. The IntelliJ toolbar did not show Sync with `human/main.hs` open. |
+| Reinstalled the local ZIP from the previous build | ZIP verification and installation exited 0. The Sync button appeared before Run. Invoking it through the toolbar raised IntelliJ's write-intent assertion in `FileDocumentManager.saveAllDocuments()` before the CLI started. See the IntelliJ IDEA 2025.3 log at 17:55:52. |
+| First rebuild with an explicit write-intent read action | Gradle exited 1 in `:compileJava` because the lambda matched two SDK overloads. Log `/private/tmp/hs-intellij-sync-toolbar-build.log`. The next build selects the `Runnable` overload. |
+| CLI preview from the same Rust project | `hs sync --config --preview --json` exited 0. Plan `23867f22eb01e4d4` contains one pending member, `main.main/0`, with provider Claude Haiku. |
+| Final rebuild and install on IntelliJ IDEA 2025.3.2 with JDK 21 | `clean test buildPlugin verifyPluginStructure` exited 0 and ran `WorkflowSmoke`. ZIP integrity and installation both exited 0. The installed JAR matched the JAR in the [tested ZIP](tools/intellij-humanscript/build/distributions/humanscript-intellij-0.1.0.zip). Build log `/private/tmp/hs-intellij-sync-toolbar-build-final.log`. |
+| Final toolbar click in `verb-detector` | Opened the `Sync HumanScript` dialog with `human/main.hs → src/main.rs` for `main.main/0`, provider `claude (haiku)`, and enabled Apply. Cancel returned to `main.hs` with Sync visible. No provider call or Rust code generation was attempted. |
+
+Updated `HumanSyncAction.java` to save documents under the lock required by the IntelliJ SDK. No new helpers.
+
+## IntelliJ Tab completion and project imports (2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| IntelliJ IDEA 2025.3.2 and a Rust-backed HumanScript project | With the packaged plugin, typing `voi` or `in` and immediately pressing Tab produced `void` and `int`. The keyword actions issued no CLI completion request. Selecting `Cat` with Tab inserted `import Cat;` for `human/data/Cat.hs`. In a fresh file, typing the final semicolon of `Cat c = new Cat();` also added exactly one import. |
+| CLI and editor bridge | `npm --prefix tools/hs-cli test` exited 0 with 133 passes and one skip for unavailable Godot. The Rust-backed regression exercises class completion, the constructor edit, and cases involving duplicate types, an existing import, and comments. |
+| Plugin and kit | Gradle `--offline test buildPlugin verifyPluginStructure` with JDK 21 exited 0 and passed `WorkflowSmoke`. `unzip -t` on the distribution, the VS Code `test/run-host-test.sh` host suite, `tools/validate_kit.py` with Python 3.12, and `git diff --check` exited 0. |
+
+The CLI editor bridge and LSP implementations are in `tools/hs-cli/src/ide.js` and `lsp.js`. IntelliJ uses the shared `editor-keywords.json` resource through `HumanEditor.java`, `build.gradle.kts` and `plugin.xml`. `HumanLsp.java` registers IntelliJ's LSP server with completion delegated to the plugin contributor. The package is in `tools/intellij-humanscript/dist/`. Regression evidence is in `tools/hs-cli/test/lsp.test.js` and `tools/vscode-humanscript/test/host-test.js`.
+
+New editor helper and handler origin IDs are `Server.humanEditor/1`, `Server.constructorImports/2`, `HumanEditor.identifierStart/2`, `HumanEditor.isLiteralOrComment/1`, `HumanEditor.Completion.loadKeywords/0`, `HumanEditor.KeywordTab.isEnabledForCaret/3`, `HumanEditor.KeywordTab.doExecute/3`, `HumanEditor.AutoPopup.charTyped/4`, and `HumanLsp.Descriptor.getLspCompletionSupport/0`. These are editor implementation symbols. The change stays at the editor bridge and does not generate Steps, typed IR, native output, or source maps for edited programs. Automatic import on typed input is scoped to a uniquely resolved project class in a constructor statement ending in a typed semicolon.

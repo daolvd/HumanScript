@@ -25,6 +25,10 @@ java {
 
 sourceSets.main { java.srcDir("src/ide/java") }
 
+tasks.processResources {
+    from("../hs-cli/src/editor-keywords.json")
+}
+
 intellijPlatform {
     buildSearchableOptions = false
     instrumentCode = false

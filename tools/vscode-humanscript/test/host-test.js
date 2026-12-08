@@ -154,7 +154,7 @@ async function body() {
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.notEqual(fs.readFileSync(baselineFile, 'utf8'), baseline, 'save should auto-sync a comment edit');
-  assert.match(execFileSync(cli, ['sync', '--dir', jsProject], { encoding: 'utf8' }), /no changes/);
+  assert.match(execFileSync(cli, ['sync', '--preview', '--dir', jsProject], { encoding: 'utf8' }), /no changes/);
   log('TEST get/set/recommend and auto sync on save');
 
   await vscode.commands.executeCommand('humanscript.validateKit');

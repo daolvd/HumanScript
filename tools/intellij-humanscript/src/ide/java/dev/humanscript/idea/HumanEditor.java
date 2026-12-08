@@ -1,6 +1,7 @@
 package dev.humanscript.idea;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.codeInsight.AutoPopupController;
@@ -10,17 +11,25 @@ import com.intellij.codeInsight.completion.CompletionContributor;
 import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.completion.CompletionResultSet;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
+import com.intellij.codeInsight.lookup.LookupManager;
+import com.intellij.codeInsight.template.TemplateManager;
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.process.CapturingProcessHandler;
 import com.intellij.icons.AllIcons;
 import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.ExternalAnnotator;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbAware;
@@ -30,14 +39,20 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.JavaTokenType;
+import com.intellij.psi.JavaDocTokenType;
+import com.intellij.psi.tree.IElementType;
 import com.intellij.ui.ColorUtil;
 import com.intellij.ide.highlighter.JavaHighlightingColors;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.awt.Color;
 import java.awt.Font;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.Icon;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class HumanEditor {
     private static final Logger LOG = Logger.getInstance(HumanEditor.class);
@@ -151,35 +166,91 @@ public final class HumanEditor {
                 @NotNull Editor editor, @NotNull PsiFile file) {
             if (file.getFileType() == HumanFileType.INSTANCE
                 && (character == '.' || Character.isJavaIdentifierPart(character))) {
-                AutoPopupController.getInstance(project).scheduleAutoPopup(editor);
+                AutoPopupController.getInstance(project).scheduleAutoPopup(editor,
+                    position -> position.getFileType() == HumanFileType.INSTANCE);
                 return Result.STOP;
             }
+            return Result.CONTINUE;
+        }
+
+        @Override public @NotNull Result charTyped(char character, @NotNull Project project,
+                @NotNull Editor editor, @NotNull PsiFile file) {
+            if (character != ';' || file.getFileType() != HumanFileType.INSTANCE
+                || editor.getCaretModel().getCaretCount() != 1) {
+                return Result.CONTINUE;
+            }
+            Document document = editor.getDocument();
+            int offset = editor.getCaretModel().getOffset();
+            int line = document.getLineNumber(offset);
+            int lineStart = document.getLineStartOffset(line);
+            if (!document.getText(new TextRange(lineStart, offset)).contains("new")) {
+                return Result.CONTINUE;
+            }
+            Snapshot snapshot = Snapshot.read(file, document.getText());
+            if (snapshot == null) {
+                return Result.CONTINUE;
+            }
+            long stamp = document.getModificationStamp();
+            JsonObject position = new JsonObject();
+            position.addProperty("line", line);
+            position.addProperty("character", offset - lineStart);
+            var application = ApplicationManager.getApplication();
+            application.executeOnPooledThread(() -> {
+                var edits = snapshot.query("constructorImports", position);
+                if (edits.isEmpty()) return;
+                var edit = edits.get(0).getAsJsonObject();
+                var start = edit.getAsJsonObject("range").getAsJsonObject("start");
+                application.invokeLater(() -> {
+                    if (project.isDisposed() || editor.isDisposed() || !file.isValid() || !document.isWritable()
+                        || document.getModificationStamp() != stamp) return;
+                    int insertion = document.getLineStartOffset(start.get("line").getAsInt())
+                        + start.get("character").getAsInt();
+                    WriteCommandAction.runWriteCommandAction(project, "Import HumanScript Class", null,
+                        () -> document.insertString(insertion, edit.get("newText").getAsString()), file);
+                });
+            });
             return Result.CONTINUE;
         }
     }
 
     public static final class Completion extends CompletionContributor implements DumbAware {
+        private static final Set<String> KEYWORDS = loadKeywords();
+
         @Override public void fillCompletionVariants(@NotNull CompletionParameters parameters, @NotNull CompletionResultSet result) {
             var token = parameters.getPosition().getNode().getElementType();
-            if (token == JavaTokenType.STRING_LITERAL || token == JavaTokenType.CHARACTER_LITERAL
-                || token == JavaTokenType.TEXT_BLOCK_LITERAL || token == JavaTokenType.END_OF_LINE_COMMENT
-                || token == JavaTokenType.C_STYLE_COMMENT) {
-                return;
+            if (isLiteralOrComment(token)) return;
+            Editor editor = parameters.getEditor();
+            Document document = editor.getDocument();
+            int offset = editor.getCaretModel().getOffset();
+            CharSequence text = document.getCharsSequence();
+            int prefixStart = identifierStart(text, offset);
+            String prefix = text.subSequence(prefixStart, offset).toString();
+            CompletionResultSet matches = result.withPrefixMatcher(prefix);
+            boolean memberAccess = prefixStart > 0 && text.charAt(prefixStart - 1) == '.';
+            if (!memberAccess) {
+                for (String keyword : KEYWORDS) {
+                    matches.addElement(AutoCompletionPolicy.NEVER_AUTOCOMPLETE.applyPolicy(
+                        LookupElementBuilder.create(keyword).bold().withTailText("  HumanScript", true)));
+                }
+                if (parameters.isAutoPopup() && !prefix.isEmpty() && Character.isLowerCase(prefix.charAt(0))
+                    && KEYWORDS.stream().anyMatch(keyword -> keyword.startsWith(prefix))) {
+                    return;
+                }
             }
-            Document document = parameters.getEditor().getDocument();
             Snapshot snapshot = Snapshot.read(parameters.getOriginalFile(), document.getText());
             if (snapshot == null) {
                 return;
             }
-            int offset = Math.min(parameters.getOffset(), document.getTextLength());
             int line = document.getLineNumber(offset);
             JsonObject position = new JsonObject();
             position.addProperty("line", line);
             position.addProperty("character", offset - document.getLineStartOffset(line));
             for (var element : snapshot.query("completion", position)) {
                 JsonObject item = element.getAsJsonObject();
+                int kind = item.get("kind").getAsInt();
+                if (kind == 14) continue; // Built-in keywords are available without a CLI round trip.
                 LookupElementBuilder lookup = LookupElementBuilder.create(item.get("label").getAsString())
-                    .withIcon(icon(item.get("kind").getAsInt()));
+                    .withIcon(icon(kind));
                 if (item.has("detail")) {
                     lookup = lookup.withTailText("  " + item.get("detail").getAsString(), true);
                 }
@@ -198,7 +269,17 @@ public final class HumanEditor {
                         }
                     });
                 }
-                result.addElement(AutoCompletionPolicy.NEVER_AUTOCOMPLETE.applyPolicy(lookup));
+                matches.addElement(AutoCompletionPolicy.NEVER_AUTOCOMPLETE.applyPolicy(lookup));
+            }
+        }
+
+        private static Set<String> loadKeywords() {
+            try (var reader = new InputStreamReader(
+                    HumanEditor.class.getResourceAsStream("/editor-keywords.json"), StandardCharsets.UTF_8)) {
+                return JsonParser.parseReader(reader).getAsJsonArray().asList().stream()
+                    .map(JsonElement::getAsString).collect(Collectors.toUnmodifiableSet());
+            } catch (IOException error) {
+                throw new java.io.UncheckedIOException(error);
             }
         }
 
@@ -212,5 +293,65 @@ public final class HumanEditor {
                 default -> AllIcons.Nodes.Tag;
             };
         }
+    }
+
+    /** Allows a keyword to be accepted while IntelliJ opens its completion popup. */
+    public static final class KeywordTab extends EditorActionHandler {
+        private final EditorActionHandler original;
+
+        public KeywordTab(EditorActionHandler original) {
+            this.original = original;
+        }
+
+        @Override protected boolean isEnabledForCaret(@NotNull Editor editor, @NotNull Caret caret,
+                @NotNull DataContext context) {
+            return original.isEnabled(editor, caret, context);
+        }
+
+        @Override protected void doExecute(@NotNull Editor editor, @Nullable Caret caret,
+                @NotNull DataContext context) {
+            Project project = editor.getProject();
+            var lookup = LookupManager.getActiveLookup(editor);
+            Caret current = caret == null ? editor.getCaretModel().getPrimaryCaret() : caret;
+            if (project != null && editor instanceof EditorEx editorEx && editorEx.getVirtualFile() != null
+                && editorEx.getVirtualFile().getFileType() == HumanFileType.INSTANCE
+                && (lookup == null || lookup.getCurrentItem() == null)
+                && TemplateManager.getInstance(project).getActiveTemplate(editor) == null
+                && editor.getCaretModel().getCaretCount() == 1
+                && !editor.isViewer() && !current.hasSelection() && editor.getDocument().isWritable()) {
+                Document document = editor.getDocument();
+                CharSequence text = document.getCharsSequence();
+                int offset = current.getOffset();
+                int start = identifierStart(text, offset);
+                if (offset - start >= 2 && Character.isLowerCase(text.charAt(start))
+                    && (start == 0 || text.charAt(start - 1) != '.')
+                    && (offset == text.length() || !Character.isJavaIdentifierPart(text.charAt(offset)))
+                    && !isLiteralOrComment(editorEx.getHighlighter().createIterator(start).getTokenType())) {
+                    String prefix = text.subSequence(start, offset).toString();
+                    var keywords = Completion.KEYWORDS.stream().filter(keyword -> keyword.startsWith(prefix)).toList();
+                    // Prefer the primitive type when "in" also matches "interface".
+                    String keyword = keywords.size() == 1 ? keywords.getFirst() : prefix.equals("in") ? "int" : prefix;
+                    if (!prefix.equals(keyword) && !Completion.KEYWORDS.contains(prefix)) {
+                        if (lookup != null) lookup.hideLookup(false);
+                        ApplicationManager.getApplication().runWriteAction(() -> document.replaceString(start, offset, keyword));
+                        current.moveToOffset(start + keyword.length());
+                        return;
+                    }
+                }
+            }
+            original.execute(editor, caret, context);
+        }
+    }
+
+    private static int identifierStart(CharSequence text, int offset) {
+        while (offset > 0 && Character.isJavaIdentifierPart(text.charAt(offset - 1))) offset--;
+        return offset;
+    }
+
+    private static boolean isLiteralOrComment(IElementType token) {
+        return token == JavaTokenType.STRING_LITERAL || token == JavaTokenType.CHARACTER_LITERAL
+            || token == JavaTokenType.TEXT_BLOCK_LITERAL || token == JavaTokenType.END_OF_LINE_COMMENT
+            || token == JavaTokenType.C_STYLE_COMMENT
+            || JavaDocTokenType.ALL_JAVADOC_TOKENS.contains(token);
     }
 }

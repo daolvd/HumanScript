@@ -18,17 +18,13 @@ const { hierarchyIssues, visibleMembers, knownReceiver, hasHierarchy } = require
 const { analyzeJavaEditor, importEdit, projectImportNames } = require('./editor-java');
 const { formatIndentation } = require('./editor-format');
 const { proseStyles } = require('./prose-verbs');
+const KEYWORDS = require('./editor-keywords.json');
 
 const VERSION = '0.1.0';
 const EDITOR_REFRESH_PATH = '.human/run/editor-refresh';
 const SYNC_BASELINE_PATH = '.human/baseline.json';
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 };
 const COMPLETION_KIND = { method: 2, field: 5, variable: 6, class: 7, keyword: 14 };
-const KEYWORDS = [
-  'class', 'interface', 'abstract', 'override', 'extends', 'implements', 'impl', 'import', 'void', 'int', 'long', 'float', 'double',
-  'boolean', 'String', 'Optional', 'List', 'Map', 'if', 'else', 'while', 'for', 'throws',
-  'return', 'let', 'const', 'null', 'true', 'false',
-];
 const STATUS_TEXT = {
   synced: 'đã đồng bộ',
   'changed-human': 'human đã sửa, chưa sync (hs sync a2b)',
@@ -604,15 +600,15 @@ class Server {
       push(binding.name, binding.kind === 'property' ? COMPLETION_KIND.field : COMPLETION_KIND.variable,
         binding.type || binding.kind, { sortText: `0:${binding.name}` });
     }
-    const imports = ctx.java && projectImportNames(ctx.index, ctx.rel);
     const prefixStart = offset - prefix.length;
     const lineBefore = ctx.text?.slice(ctx.text.lastIndexOf('\n', prefixStart - 1) + 1, prefixStart) || '';
     const inImport = /^\s*import\b/.test(lineBefore);
-    const suggestImport = prefix && !inImport && ctx.java?.codeOffsets.has(prefixStart);
+    const importContext = prefix && !inImport ? ctx.java || this.humanEditor(ctx) : null;
+    const imports = importContext?.codeOffsets.has(prefixStart) ? projectImportNames(ctx.index, ctx.rel) : null;
     for (const s of ['H', 'N']) {
       for (const t of ctx.index[s].types.values()) {
         if (t.kind === 'trait-impl') continue;
-        const edit = suggestImport && imports?.has(t.name) && importEdit(ctx.text, t.name);
+        const edit = imports?.has(t.name) && importEdit(ctx.text, t.name);
         const options = edit && edit.offset < prefixStart
           ? { additionalTextEdits: [{ range: rangeOf(ctx.text, edit.offset, edit.offset), newText: edit.newText }] }
           : undefined;
@@ -628,9 +624,37 @@ class Server {
   }
 
   javaEditor(ctx) {
-    if (ctx.side !== 'H' || ctx.index.cfg.language !== 'java' || ctx.text === null) return null;
+    return ctx.index.cfg.language === 'java' ? this.humanEditor(ctx) : null;
+  }
+
+  humanEditor(ctx) {
+    if (ctx.side !== 'H' || ctx.text === null) return null;
     const types = new Set([...ctx.index.H.types.keys(), ...ctx.index.N.types.keys()]);
     return analyzeJavaEditor(ctx.text, ctx.rel, types);
+  }
+
+  constructorImports(ctx, position) {
+    if (!position) return [];
+    const offset = offsetAt(ctx.text, position);
+    const before = ctx.text.lastIndexOf('\n', offset - 1) + 1;
+    const line = ctx.text.slice(before, offset);
+    if (!line.endsWith(';')) return [];
+    const analysis = this.humanEditor(ctx);
+    const imports = projectImportNames(ctx.index, ctx.rel);
+    const missing = new Set();
+    let anchor = 0;
+    for (const match of line.matchAll(/\bnew\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*\(/dgu)) {
+      const name = match[1];
+      const start = before + match.indices[1][0];
+      const role = analysis.roles.get(start);
+      if (role?.type !== 'class' || role.len !== name.length || !imports.has(name)) continue;
+      const edit = importEdit(ctx.text, name);
+      if (edit && edit.offset < start) {
+        anchor = edit.offset;
+        missing.add(edit.newText);
+      }
+    }
+    return missing.size ? [{ range: rangeOf(ctx.text, anchor, anchor), newText: [...missing].join('') }] : [];
   }
 
   editorSpans(ctx) {

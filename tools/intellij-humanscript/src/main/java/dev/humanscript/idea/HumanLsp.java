@@ -5,7 +5,9 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspServerDescriptor;
 import com.intellij.platform.lsp.api.LspServerSupportProvider;
+import com.intellij.platform.lsp.api.customization.LspCompletionSupport;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class HumanLsp implements LspServerSupportProvider {
     @Override
@@ -37,6 +39,11 @@ public final class HumanLsp implements LspServerSupportProvider {
         @Override
         public @NotNull String getLanguageId(@NotNull VirtualFile file) {
             return "humanscript";
+        }
+
+        @Override
+        public @Nullable LspCompletionSupport getLspCompletionSupport() {
+            return null; // HumanEditor supplies completion from local keywords and the CLI index.
         }
     }
 }

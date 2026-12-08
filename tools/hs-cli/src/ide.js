@@ -83,7 +83,7 @@ function editorCommand(args, out) {
     throw new Diag(5, 'editor file must belong to this managed project');
   }
   const { text, operation, position, options } = JSON.parse(fs.readFileSync(0, 'utf8'));
-  if (typeof text !== 'string' || !['highlights', 'completion', 'format'].includes(operation)) {
+  if (typeof text !== 'string' || !['highlights', 'completion', 'format', 'constructorImports'].includes(operation)) {
     throw new Diag(64, 'expected text and an editor operation');
   }
   const server = new Server(() => {});
@@ -95,6 +95,7 @@ function editorCommand(args, out) {
     if (operation === 'highlights') result = server.editorSpans(ctx);
     if (operation === 'format') result = server.formatting(ctx, options);
     if (operation === 'completion') result = server.completion(uri, position, ctx).items;
+    if (operation === 'constructorImports') result = server.constructorImports(ctx, position);
   }
   out.write(`${JSON.stringify(result)}\n`);
   return 0;

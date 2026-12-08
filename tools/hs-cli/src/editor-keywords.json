@@ -1,0 +1,5 @@
+[
+  "class", "interface", "abstract", "override", "extends", "implements", "impl", "import",
+  "void", "int", "long", "float", "double", "boolean", "String", "Optional", "List", "Map",
+  "if", "else", "while", "for", "throws", "return", "let", "const", "null", "true", "false"
+]

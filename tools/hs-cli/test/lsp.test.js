@@ -233,6 +233,21 @@ test('unsaved buffer edits are used before the file is saved', async (t) => {
   c.close();
 });
 
+test('completion offers void in an unfinished class under a nested HumanScript folder', async (t) => {
+  const root = makeProject(t);
+  const c = await openClient(t, root);
+  const file = path.join(root, 'human', 'data', 'Cat.hs');
+  const uri = pathToFileURL(file).toString();
+  c.notify('textDocument/didOpen', {
+    textDocument: { uri, languageId: 'humanscript', version: 1, text: 'class Cat {\n    int height\n\n    voi\n}\n' },
+  });
+  const res = await c.request('textDocument/completion', {
+    textDocument: { uri }, position: { line: 3, character: 7 },
+  });
+  assert.ok(res.result.items.some(({ label, kind }) => label === 'void' && kind === 14));
+  c.close();
+});
+
 test('diagnostics flag unreviewed intent and a class missing on the human side', async (t) => {
   const root = makeProject(t);
   const c = await openClient(t, root);
@@ -487,4 +502,44 @@ test('editor bridge identifies Java roles in a mixed unsaved method and offers a
   fs.writeFileSync(path.join(root, 'src', 'ambiguous', 'Helper.java'), 'class Helper {}\n');
   assert.equal(editor('completion', text, caret).find(({ label }) => label === 'Helper').additionalTextEdits, undefined);
   assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), original);
+});
+
+test('Rust-backed HumanScript imports a unique constructor from another HumanScript file', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-lsp-rust-import-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'human', 'data'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'src'));
+  fs.writeFileSync(path.join(root, 'human.manage'), [
+    'project: pets', 'modules:', '  app:', '    language: Rust', '    build: cargo',
+    '    human: human', '    src: src', '    main: main', '    sync: BIDIRECTIONAL', '',
+  ].join('\n'));
+  fs.writeFileSync(path.join(root, 'src', 'main.rs'), 'fn main() {}\n');
+  fs.writeFileSync(path.join(root, 'human', 'data', 'Cat.hs'), '/** Pet. */\nclass Cat {}\n');
+  const file = 'human/main.hs';
+  const saved = '/** Entry. */\nclass main {\n  void main() {}\n}\n';
+  fs.writeFileSync(path.join(root, file), saved);
+  const source = (line) => `/** Entry. */\nclass main {\n  void main() {\n    ${line}\n  }\n}\n`;
+  const edit = {
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+    newText: 'import Cat;\n',
+  };
+  const statement = 'Cat c = new Cat();';
+  const position = { line: 3, character: 4 + statement.length };
+  function editor(operation, text, caret) {
+    const query = spawnSync(process.execPath, [BIN, 'ide', 'editor', root, file], {
+      input: JSON.stringify({ operation, text, position: caret }), encoding: 'utf8',
+    });
+    assert.equal(query.status, 0, query.stderr);
+    return JSON.parse(query.stdout);
+  }
+
+  const items = editor('completion', source('Cat c = new Ca'), { line: 3, character: 18 });
+  assert.deepEqual(items.find(({ label }) => label === 'Cat').additionalTextEdits, [edit]);
+  assert.deepEqual(editor('constructorImports', source(statement), position), [edit]);
+  assert.deepEqual(editor('constructorImports', edit.newText + source(statement), { ...position, line: 4 }), []);
+  const comment = '// ' + statement;
+  assert.deepEqual(editor('constructorImports', source(comment), { ...position, character: 4 + comment.length }), []);
+  fs.writeFileSync(path.join(root, 'human', 'Cat.hs'), '/** Another pet. */\nclass Cat {}\n');
+  assert.deepEqual(editor('constructorImports', source(statement), position), []);
+  assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), saved);
 });
