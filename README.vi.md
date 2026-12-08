@@ -97,7 +97,9 @@ hs sync b2a --adopt --apply --plan PLAN_ID --provider codex
 
 Thay `PLAN_ID` bằng ID trong bản xem trước. Apply đối chiếu nội dung sinh ra và kiểm tra bản sao native trước khi ghi HumanScript, baseline và ánh xạ member. Source native được giữ nguyên. Đọc lại nội dung `.hs` trước khi dùng nó làm cơ sở để sửa logic.
 
-Các khai báo được adapter hỗ trợ, gồm cả `main` của class Java, có mặt trong khung ban đầu. Phần code có cấu trúc dùng chữ ký và block kiểu Java, giữ kiểu dữ liệu native khi cần. Một số cấu trúc chỉ có ở native. Nếu hợp đồng gọi hàm chưa biểu diễn được, chẳng hạn tham số Python có giá trị mặc định, bước đối chiếu có thể từ chối bản chuyển. C và C++ chưa có adapter. [Quy tắc chuyển đổi và đồng bộ](spec/04-sync.md)
+Bản xem trước liệt kê các hàm có thể chuyển, gồm cả điểm vào nhận diện được như `main` của Java, và đếm những mục chỉ có ở native theo từng file. HumanScript dùng chữ ký và khối lệnh quen thuộc kiểu Java. Dùng câu đời thường để mô tả việc cần làm, ví dụ “Thêm một món vào giỏ hàng.” Giữ các quy tắc ảnh hưởng kết quả, như giới hạn số món, và dùng cú pháp có cấu trúc ở chỗ cần diễn đạt chính xác. Với Rust, `i32` hiển thị là `int` và `bool` là `boolean`. Kiểu phụ thuộc nền tảng như `usize` giữ tên native.
+
+Phạm vi chuyển phụ thuộc vào adapter. Một số cấu trúc như định nghĩa macro Rust vẫn nằm ở source native. Bước đối chiếu có thể từ chối bản chuyển nếu làm mất quy tắc gọi hàm, chẳng hạn tham số Python có giá trị mặc định. C và C++ chưa có adapter. [Quy tắc chuyển đổi và đồng bộ](spec/04-sync.md) · [Phạm vi từng adapter](spec/08-target-adapters.md)
 
 ### Dùng CodeGraph với bot dịch Java
 

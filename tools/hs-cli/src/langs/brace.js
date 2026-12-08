@@ -189,6 +189,7 @@ function addMember(ctx, headerRaw, start, end, hasBody, cls, purpose) {
   const hdr = normalizeWs(spec.clean ? spec.clean(headerRaw) : headerRaw);
   const info = owner0 && hdr ? spec.parseMember(hdr, owner0, {
     topLevel: cls === null, hasBody, container: out.types.find((t) => t.name === cls),
+    sourceHeader: text.slice(start, start + headerRaw.length),
   }) : null;
   if (!info) {
     out.unsupported.push({ cls, text: snippet(text, start, end) });

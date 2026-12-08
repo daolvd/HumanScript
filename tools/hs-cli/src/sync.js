@@ -207,7 +207,7 @@ function computePlan(root, cfg, mode, options = {}) {
     else fileHashes[f] = exists(abs) ? hashFile(abs) : null;
   }
   const id = sha256(JSON.stringify({ mode, ops, fileHashes })).slice(0, 16);
-  return { id, mode, ops, fileHashes, scans, base };
+  return { id, mode, ops, fileHashes, scans, base, adopt: Boolean(o.adopt) };
 }
 
 /** Plans one change. changed is 'H' (human side changed) or 'N' (native side changed). */
@@ -314,6 +314,16 @@ function planChange(changed, key, ctx) {
 
 function formatPlan(plan, includeTexts) {
   const lines = [`Plan ${plan.id} (mode ${plan.mode})`];
+  if (plan.adopt) {
+    const { N } = plan.scans;
+    const bodies = [...N.members.values()].filter((m) => m.kind === 'method' && m.hasBody).length;
+    const nativeOnly = new Map();
+    for (const entry of [...N.unsupported, ...[...N.types.values()].filter((t) => t.unsupportedHierarchy)]) {
+      nativeOnly.set(entry.file, (nativeOnly.get(entry.file) || 0) + 1);
+    }
+    lines.push(`  adoption scan: ${N.files.size} source files, ${bodies} recognized function bodies`);
+    for (const [file, count] of nativeOnly) lines.push(`  native-only entries in ${file}: ${count}`);
+  }
   if (plan.ops.length === 0) {
     lines.push('  no changes: human and native match the accepted baseline');
     return lines.join('\n');
@@ -351,7 +361,8 @@ function validateCandidate(member, key, kind, lang, requireOverride = false, exp
   if (got.kind !== kind) throw new Diag(2, `GEN001 candidate is a ${got.kind}, expected a ${kind}`);
   if (requireOverride && !got.override) throw new Diag(2, `GEN001 candidate for ${key} must preserve override`);
   const candidateHeader = lang === 'python' ? got.text.split('\n', 1)[0].trim() : got.header;
-  if (expectedHeader && candidateHeader !== expectedHeader) {
+  const extraRustText = lang === 'rust' && got.text !== member.trim();
+  if (expectedHeader && (candidateHeader !== expectedHeader || extraRustText)) {
     throw new Diag(2, `GEN001 candidate for ${key} must preserve the existing ${scanner(lang).label} declaration`);
   }
   return member.trim();
@@ -501,9 +512,11 @@ function applyLocked(root, cfg, mode, opts) {
     if (r.error) return;
     if (r.member === null) throw new Diag(2, `GEN001 provider declined ${op.key}: ${r.notes.join('; ') || 'no reason given'}`);
     const preserve = scanner(op.targetLang).preserveSignature;
-    const existing = op.dir === 'a2b' && (typeof preserve === 'function' ? preserve(cfg) : preserve)
-      ? plan.scans.N.members.get(op.key) : null;
-    const header = op.adopt && cfg.language === 'java' ? reqs[i].humanHeader
+    const native = scanNative.members.get(op.key);
+    const preserveRust = op.targetLang === 'rust' && native && native.hsHeader === plan.scans.H.members.get(op.key)?.header;
+    const existing = op.dir === 'a2b' && (preserveRust || (typeof preserve === 'function' ? preserve(cfg) : preserve)) ? native : null;
+    const canonicalHuman = op.dir === 'b2a' && (cfg.language === 'rust' || (op.adopt && cfg.language === 'java'));
+    const header = canonicalHuman ? reqs[i].humanHeader
       : op.targetLang === 'python' ? existing?.text.split('\n', 1)[0].trim() : existing?.header;
     candidates.set(op, validateCandidate(r.member, op.key, op.sourceKind, op.targetLang, op.requireOverride, header));
   });

@@ -95,8 +95,15 @@ test('Rust: impl block methods; &self is not counted; use and attributes are ski
   const src = 'use std::fmt;\n#[derive(Debug)]\npub struct Calc;\n\nimpl Calc {\n    pub fn add(&self, a: i32, b: i32) -> i32 {\n        a + b\n    }\n}\n\nfn twice(n: i32) -> i32 {\n    n * 2\n}\n';
   const r = scanSource(src, 'rust', 'src/calc.rs');
   assert.deepEqual(r.members.map((m) => m.key), ['Calc.add/2', 'calc.twice/1']);
-  assert.equal(r.members[0].hsHeader, 'i32 add(i32 a, i32 b)');
+  assert.equal(r.members[0].hsHeader, 'int add(int a, int b)');
+  assert.equal(r.members[0].header, 'pub fn add(&self, a: i32, b: i32) -> i32');
   assert.equal(r.members[0].returnType, 'i32');
+  const { members: [check, score] } = scanSource(
+    'fn check(n: usize, state: &mut State, score: i64) -> bool {}\nfn score(weight: f32) -> f64 {}',
+    'rust', 'src/calc.rs',
+  );
+  assert.equal(check.hsHeader, 'boolean check(usize n, &mut State state, long score)');
+  assert.equal(score.hsHeader, 'double score(float weight)');
 });
 
 test('Java still scans as before: fields, methods, constructors native-only', () => {
@@ -126,14 +133,14 @@ test('hs init writes a HumanScript skeleton with the native signature for each l
 test('a Rust skeleton writes containers as class and keeps the Rust signature in HumanScript form', () => {
   const sk = renderSkeleton('src/calc.rs', 'impl Calc {\n    pub fn add(&self, a: i32) -> i32 {\n        a\n    }\n}\n', 'rust');
   assert.match(sk, /^class Calc \{/m);
-  assert.match(sk, /i32 add\(i32 a\) \{/);
+  assert.match(sk, /int add\(int a\) \{/);
 });
 
 test('Java: initial adoption keeps main, rejects changed declarations and preserves the native file', {
   skip: !toolAvailable('javac') && 'javac not installed',
 }, (t) => {
   const header = 'public static void main(String[] args) throws Exception';
-  const original = `public class Main {\n    ${header} {\n        System.out.println(args.length);\n    }\n}\n`;
+  const original = `public class Main {\n    public Main() {}\n    ${header} {\n        System.out.println(args.length);\n    }\n}\n`;
   const root = project(t, { 'src/Main.java': original }, {}, ['--doc-lang', 'en']);
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const skeleton = read('human/Main.hs');
@@ -144,6 +151,8 @@ test('Java: initial adoption keeps main, rejects changed declarations and preser
   const preview = cli(['sync', 'b2a', '--adopt', '--dir', root]);
   assert.equal(preview.code, 0, preview.err);
   assert.match(preview.out, /render\s+b2a\s+Main\.main\/1/);
+  assert.match(preview.out, /adoption scan: 1 source files, 1 recognized function bodies/);
+  assert.match(preview.out, /native-only entries in src\/Main\.java: 1/);
   assert.match(preview.out, /hs sync b2a --adopt --apply/);
   assert.equal(read('human/Main.hs'), skeleton);
 
@@ -274,6 +283,17 @@ test('Rust: a method with &self synced from HumanScript builds and the crate run
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'pub fn add(&self, a: i32, b: i32) -> i32 {\n        a + b\n    }' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   assert.equal(preview.code, 0, preview.err);
+  const native = path.join(root, 'src/calc.rs');
+  const baseline = path.join(root, '.human/baseline.json');
+  const beforeNative = fs.readFileSync(native, 'utf8');
+  const beforeBaseline = fs.readFileSync(baseline, 'utf8');
+  const changed = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], {
+    HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'pub fn add(&self, a: i64, b: i32) -> i64 { a + i64::from(b) }' }),
+  });
+  assert.equal(changed.code, 2, changed.err);
+  assert.match(changed.err, /GEN001.*preserve the existing Rust declaration/);
+  assert.equal(fs.readFileSync(native, 'utf8'), beforeNative);
+  assert.equal(fs.readFileSync(baseline, 'utf8'), beforeBaseline);
   const apply = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
   assert.equal(apply.code, 0, apply.err || apply.out);
   const run = cli(['run', '--dir', root], env);
@@ -355,8 +375,8 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   assert.equal(unchanged.code, 0, unchanged.err);
   assert.match(unchanged.out, /no changes/i);
   assert.match(initial, /interface Total extends Price/);
-  assert.match(initial, /abstract i32 base\(\);/);
-  assert.match(initial, /impl Price for Special \{[\s\S]*override i32 fee\(\)/);
+  assert.match(initial, /abstract int base\(\);/);
+  assert.match(initial, /impl Price for Special \{[\s\S]*override int fee\(\)/);
   const maps = JSON.parse(fs.readFileSync(path.join(root, '.human/maps.json'), 'utf8'));
   assert.ok(maps['Price.fee/0'] && maps['Special@Price.fee/0'] && maps['Special@Alternate.fee/0']);
   assert.ok(!maps['Standard@Price.fee/0'] && !maps['Standard@Total.total/0']);
@@ -381,7 +401,7 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   fs.writeFileSync(human, review);
   const env = { HS_MOCK_RENDERS: mockMap(t, {
     'a2b:Special@Price.fee/0': 'fn fee(&self) -> i32 { 5 }',
-    'b2a:Special@Price.fee/0': 'override i32 fee() { -> 6 }',
+    'b2a:Special@Price.fee/0': 'override int fee() { -> 6 }',
   }) };
   preview = cli(['sync', 'a2b', '--dir', root]);
   apply = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
@@ -392,7 +412,7 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   preview = cli(['sync', 'b2a', '--dir', root]);
   apply = cli(['sync', 'b2a', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
   assert.equal(apply.code, 0, apply.err || apply.out);
-  assert.match(fs.readFileSync(human, 'utf8'), /override i32 fee\(\) \{ -> 6 \}/);
+  assert.match(fs.readFileSync(human, 'utf8'), /override int fee\(\) \{ -> 6 \}/);
   assert.match(cli(['run', '--no-sync', '--dir', root]).out, /STANDARD=30 SPECIAL=26/);
   const rustTest = spawnSync('cargo', ['test', '--offline', '--quiet'], { cwd: root, encoding: 'utf8' });
   assert.equal(rustTest.status, 0, rustTest.stderr);

@@ -17,6 +17,8 @@ Use rust-analyzer/syn or compiler-aware analysis as appropriate; struct+impl, Re
 
 The CLI subset recognizes named, non-generic traits, simple supertrait lists, and `impl Trait for Type` blocks. The implementation owner includes both type and trait so that inherent methods and methods from different traits retain separate identities. Translation requests preserve receiver and ownership contracts. Cargo validates types, ownership, borrowing, lifetimes and supertrait requirements. Generic or qualified trait implementations, associated types and associated constants stay native-only in this subset.
 
+Rust reverse sync uses the HumanScript primitive names `boolean`, `int`, `long`, `float` and `double` for the exact `bool`, `i32`, `i64`, `f32` and `f64` types. Widths with no direct alias, platform-sized types and borrowing types keep their spelling. A forward edit to a body with the same projected HumanScript declaration must retain its existing Rust declaration. Type aliases do not imply equivalent overflow behavior.
+
 ## GDScript
 The CLI subset uses Godot 4.5+ and a root `project.godot`. It recognizes top-level script classes with named bases, `@abstract`, and single-line method declarations. Path-based inheritance, nested classes, fields and signals stay native-only. During sync validation Godot imports the staged script project and loads each stage script headlessly. If configured, the main is a runnable script, typically a `SceneTree` script. Scene and resource staging, scene-based entry points, export and debugging remain pending.
 

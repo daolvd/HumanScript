@@ -82,7 +82,9 @@ hs sync b2a --adopt --apply --plan PLAN_ID --provider codex
 
 Replace `PLAN_ID` with the ID from the preview. Apply checks the generated descriptions and validates a staged copy of the native project before writing the HumanScript, baseline and member mappings. It keeps the native source intact. Review the resulting `.hs` before using it as the basis for changes.
 
-Supported declarations, including a Java class's `main`, appear in the skeleton. Structured parts use Java-style declarations and blocks while keeping native types where needed. Some constructs stay native-only, and adoption can fail if a caller contract cannot be expressed in HumanScript, such as a Python parameter with a default value. C and C++ do not yet have adapters. [Adoption and sync rules](spec/04-sync.md)
+The preview lists functions it can adopt, including recognized entry points such as Java's `main`, and counts native-only entries by file. HumanScript uses familiar Java-style declarations and blocks. Explain the work in everyday language, such as “Add one item to the cart.” Keep rules that affect the result, such as a maximum count, and use structured code where it makes an exact rule easier to read. In Rust, `i32` appears as `int` and `bool` as `boolean`. Types with platform-specific behavior, such as `usize`, retain their native names.
+
+Coverage depends on the adapter. Some constructs, such as Rust macro definitions, stay in native source. The comparison can reject a translation when it loses a calling rule, such as a Python argument with a default value. C and C++ are outside the current adapter set. [Adoption and sync rules](spec/04-sync.md) · [Adapter limits](spec/08-target-adapters.md)
 
 ### Use CodeGraph with Java
 

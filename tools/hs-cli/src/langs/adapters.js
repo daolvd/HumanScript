@@ -359,6 +359,10 @@ const pythonAdapter = {
 
 // ---------- Rust (cargo project; impl blocks hold methods) ----------
 
+const rustHumanTypes = new Map([
+  ['bool', 'boolean'], ['i32', 'int'], ['i64', 'long'], ['f32', 'float'], ['f64', 'double'],
+]);
+
 const RUST_SPEC = {
   preprocess: (text) => blankMatches(text, /^[ \t]*#[^\n]*/gm),
   containerOf: (hdr, cls) => {
@@ -394,14 +398,17 @@ const RUST_SPEC = {
     const hsParams = parts
       .map((x) => {
         const m = /^([\s\S]*?):\s*([\s\S]*)$/.exec(x);
-        return m ? `${m[2].trim()} ${m[1].trim()}` : x;
+        if (!m) return x;
+        const type = m[2].trim();
+        return `${rustHumanTypes.get(type) || type} ${m[1].trim()}`;
       })
       .join(', ');
     const abstract = ctx.container?.kind === 'interface' && !ctx.hasBody;
     const override = ctx.container?.kind === 'trait-impl';
     const modifier = abstract ? 'abstract ' : override ? 'override ' : '';
-    const hsRet = ret === '()' ? 'void' : ret;
-    return { ...makeMember('method', owner, name, parts.length, h, paramsText, ret, `${modifier}${hsRet} ${name}(${hsParams})`), abstract, override };
+    const hsRet = ret === '()' ? 'void' : rustHumanTypes.get(ret) || ret;
+    const header = normalizeWs(ctx.sourceHeader);
+    return { ...makeMember('method', owner, name, parts.length, header, paramsText, ret, `${modifier}${hsRet} ${name}(${hsParams})`), abstract, override };
   },
   skipStatement: (h) => /^(use|extern|mod)\b/.test(h),
   fileContainer: fileStem('.rs'),
@@ -419,7 +426,7 @@ const rustAdapter = {
   tools: [
     { name: 'cargo (builds the crate)', cmd: 'cargo', args: ['--version'], required: true, hint: 'install Rust with rustup or Homebrew' },
   ],
-  styleHint: () => 'Write one Rust fn item. Inside an impl block a method takes &self (or &mut self) first; do not write impl, use or mod lines. Preserve the receiver, ownership of parameters and results, lifetimes and borrowing behavior in the current signature. Prefer borrowing over cloning if ownership is unnecessary. Add no unsafe code. Keep the same name and parameter count (receiver not counted).',
+  styleHint: () => 'Write one Rust fn item. Do not write impl, use or mod lines. HumanScript boolean, int, long, float and double correspond to Rust bool, i32, i64, f32 and f64. For body-only changes, copy the existing native declaration including visibility, qualifiers, receiver, ownership and lifetimes. Preserve the arithmetic and borrowing behavior. Add no unsafe code. Keep the same name and parameter count (receiver not counted).',
   scan: (text, file) => scanBraces(text, RUST_SPEC, file),
   balanced: braceBalanced,
   wrap: (member) => `impl __HsWrap {\n${member}\n}`,
