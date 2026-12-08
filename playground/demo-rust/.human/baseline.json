@@ -4,28 +4,28 @@
   "H": {
     "Calculator.add/2": {
       "file": "human/calculator.hs",
-      "hash": "d15b93375bf7ad464b20c3c22123bd972ca67dcb865c67f7f5df3b3fede0987e",
-      "logic": "d4a027aead576da96fdd863179913add71801daaa23b389f433b193becb1c264"
+      "hash": "f12bb9e70233db7c4b4c1f63b2154978f2538620d5574f20d0b82ae271c8805f",
+      "logic": "0ae4c59f261bb317373d447adc8246cc915092b30629a8376c9aa901e4af7403"
     },
     "Calculator.multiply/2": {
       "file": "human/calculator.hs",
-      "hash": "fd2c571cb7cb58d8f9adc61e10dea6fbe431fd262cb59e388b366996cfde85c3",
-      "logic": "6d7653a37ced81af65fe710f2eb552e42a85d60094a059c88d2050ba5cb3dba0"
+      "hash": "b8ac7e45f4fa3000d13c4d86ae7e86aaf53093a025299e4375b4d1e0b45ebe23",
+      "logic": "e0025ae3abd136955f3334ccee677b9c3d85adc542de5df68090f1bde0491dcc"
     },
     "Calculator.average/1": {
       "file": "human/calculator.hs",
-      "hash": "ca5ceec737def4fcc49195c7fbf4113ec76448875beeca1d7f67708f8de72b95",
-      "logic": "31e60cd557af7973707fe860c6fac687320450aadf17b21f313103e0422979b9"
+      "hash": "149a9d7684bc6fd32b397a5db5ae504450bacab75d302242d90ba64345096165",
+      "logic": "6d60c2714479563a7ce2fdec10d0ef988827d23b26fb6403d8cc741757027a65"
     },
     "Greeter.new/1": {
       "file": "human/greeter.hs",
-      "hash": "c4254a432b4563496999ce405d72cc1174b756c671f8f195d09b213ede74b236",
-      "logic": "f7957c47972ea3b517b528bd274cf2004522c03cd9db639ff9b6c75f7d6354d3"
+      "hash": "4a886b27913245ffc850dd29f74cfa70b1c0830aa5f3232f2e867e1f3c14273c",
+      "logic": "4b2e9679b5387ce7e7cc8e2636bc003616d0bfb1d2fa6ccdadd2006137462a59"
     },
     "Greeter.greet/1": {
       "file": "human/greeter.hs",
-      "hash": "a0084d584b2dbe4bfe18545e60e833229bc12ba7b9b93d530d01123b54dba5ae",
-      "logic": "a0de474a9433dbb20b43bb42c0ecd965ecf504cb77112df4b6a7b3e2ff32f70a"
+      "hash": "6ab86f7d9f3c0741797f320b8777ae254ac20bb96189d92b97ac82c2c8a10e5b",
+      "logic": "af665e5d323c6edde493fba568a12e5d898537998649f430ee74698505ce68ec"
     },
     "main.main/0": {
       "file": "human/main.hs",

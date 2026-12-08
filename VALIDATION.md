@@ -297,3 +297,22 @@ The implementation changes the Rust and brace adapters, sync, provider prompts a
 | Recording | The six-second recording shows the initial AUT001 and a successful Current File run. Video decoding exited 0. File `~/Documents/HumanScript validation 2026-12-08/IntelliJ-HumanScript-sync-run.mp4`. |
 
 The IntelliJ action and run configuration are Java SDK glue. They reuse the existing CLI sync and native run gates. Provider and model defaults, initialization templates and CLI settings are covered in the English and Vietnamese READMEs. This run covered the Rust binary and did not create a new JVM debugger trace.
+
+## T01 — Explicit return and else arrow (2026-12-08)
+
+`return` exits the function. After `if (...) { ... }`, either `-> { ... }` or `else { ... }` runs when the condition is false. Java lambda and switch arrows retain their meanings. `SYN002` points to old standalone return arrows and malformed fallback arrows before a provider runs.
+
+| Attempt | Observed result |
+| --- | --- |
+| Java fixture preparation | `hs init --offline` and `hs sync a2b` exited 0. Plan `396542fbe913ef9f` selected `Main.adjust/1`. Its positive branch is explicit Java-style `return`. The fallback mixes Vietnamese prose with a second `return`. |
+| HumanScript → Java, Codex | `hs sync a2b --apply --plan 396542fbe913ef9f --provider codex` exited 0 with Codex CLI 0.174.0, its default model, the default independent comparison and the staged JDK 21 build. The patch used `else`, printed `ELSE_BRANCH`, and retained both return expressions. |
+| Generated Java runtime | `hs run --require-current` exited 0. The fixture asserted `adjust(3) == 13` and `adjust(0) == -10`, then printed `JAVA_BRANCH_PASS`. `ELSE_BRANCH` appeared once. A repeat `hs sync both` found no pending changes, and the installed CLI ran the same Java again with exit 0. Logs, accepted baseline and member map are in `/private/tmp/hs-else-java.HQXy0n/`. |
+| Kit validator, attempt 1 | `tools/validate_kit.py` exited 1 because the HTTP example's Steps and map referenced the pre-migration source hash. Updated the hash and mapped end columns after replacing `->` with `return`. |
+| Migrated examples | The kit validator, JDK 21 `javac -g` and Java HTTP fixture each exited 0. The fixture printed `HTTP fixture PASS`. `hs run --no-sync`, `hs sync both` and `hs run --require-current` exited 0 in the JavaScript and Rust demos. Both printed `DEMO PASS`. Rust `cargo test --offline` exited 0 with two tests passed. The migrated baselines retain the native hashes. |
+| CLI suite, working checkout | Exit 0, 126 passed and two skipped. This checkout contains unrelated local edits. Log `/private/tmp/hs-else-cli-worktree.log`. |
+| CLI suite, staged attempt 1 | Exit 1, 123 passed and one skipped. The older scaffold includes `purpose(...)` before the body. A legacy return arrow immediately after that metadata escaped `SYN002` because the scanner allowed a Java arrow after `)`. Log `/private/tmp/hs-else-staged.LfbV84/cli-tests.log`. |
+| CLI suite, staged attempt 2 | Exit 0, 124 passed and one skipped (Godot unavailable). The scanner now recognizes a preceding `purpose(...)` and keeps valid lambda and switch arrows. Tests cover nested and multiline fallback blocks, editor highlighting, exact diagnostic ranges, and both CodeGraph-enabled prompts. The staged kit validator exited 0. Log `/private/tmp/hs-else-staged.VfamkJ/cli-tests.log`. |
+| VS Code debug regression | `node --test tools/vscode-humanscript/test/debug.test.js` exited 0 with JDK 21 and 10 passed, including the `check-value` mapping to `Main.java:10`. Log `/private/tmp/hs-else-staged.VfamkJ/vscode-debug-tests.log`. |
+| IntelliJ sandbox | The new branch syntax was exercised via the CLI. A request to open the Java fixture reached the sandbox, but the UI run was not completed. The preceding IntelliJ 2025.3.2 Sync & Run and debugger recordings apply to their recorded fixtures. |
+
+The parser records original arrow offsets and expands them to `else` in the translation and comparison prompts. Source hashes and member maps use the `.hs` text. The CLI, editor semantic tokens, examples and both READMEs use the new rule. No helper member was added to the generated Java. This fixture produced a native patch, member map and test evidence. It has no new Steps, typed IR, or runtime debugger trace.

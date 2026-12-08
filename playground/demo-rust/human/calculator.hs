@@ -1,15 +1,15 @@
-/** Mirror của src/calculator.rs. Viết lại logic bằng văn xuôi; `->` trả về giá trị. */
+/** Mirror của src/calculator.rs. Viết lại logic bằng văn xuôi; `return` trả về giá trị. */
 class Calculator {
     purpose("Bộ tính toán đơn giản: cộng, nhân, trung bình.")
 
     int add(int a, int b) {
         purpose("Cộng hai số nguyên.")
-        -> a + b
+        return a + b
     }
 
     int multiply(int a, int b) {
         purpose("Nhân hai số nguyên.")
-        -> a * b
+        return a * b
     }
 
     double average(int[] values) {
@@ -17,8 +17,8 @@ class Calculator {
             Trung bình cộng của mảng số nguyên. Mảng rỗng trả về 0.0.
         }
         if (values.length == 0) {
-            -> 0.0
+            return 0.0
         }
-        -> sum(values) / values.length
+        return sum(values) / values.length
     }
 }

@@ -9,6 +9,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { Diag, normalizeWs } = require('../util');
 const { scanBraces, braceBalanced, makeMember, matchParen, blankMatches, snippet } = require('./brace');
+const { scanBranches } = require('./hs-branches');
 const { scanPython, pythonWrap, pythonShell } = require('./python');
 const { scanGDScript } = require('./gdscript');
 const { swiftAdapter } = require('./swift');
@@ -135,6 +136,7 @@ function javaLikeContainer(hdr, cls) {
 
 const HS_SPEC = {
   purposeStatements: true,
+  scanBody: scanBranches,
   containerOf(h, cls) {
     const m = rsTraitImpl.exec(h);
     if (m) return cls === null ? traitImpl(m[1], m[2]) : 'skip';

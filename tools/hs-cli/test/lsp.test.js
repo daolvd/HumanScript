@@ -165,7 +165,7 @@ test('unsaved buffer edits are used before the file is saved', async (t) => {
   const hs = path.join(root, 'human', 'Calc.hs');
   const uri = open(c, hs);
   const text = fs.readFileSync(hs, 'utf8') + '\n';
-  const edited = text.replace(/\}\s*$/, '    int times(int a) {\n        -> a\n    }\n}\n');
+  const edited = text.replace(/\}\s*$/, '    int times(int a) {\n        return a\n    }\n}\n');
   c.notify('textDocument/didChange', { textDocument: { uri, version: 2 }, contentChanges: [{ text: edited }] });
   const res = await c.request('textDocument/completion', { textDocument: { uri }, position: posOf(hs, 'add(', 1) });
   assert.ok(res.result.items.some((i) => i.label === 'times'), 'new member from the buffer should be offered');
@@ -242,7 +242,7 @@ test('semantic tokens color Java syntax and keep prose in dedicated spans', asyn
     'class Calc {',
     '    int add(int a, int b) {',
     '        Dùng Calc.add/2 để cộng, không dùng cụm từ "cộng" trần.',
-    '        -> 1',
+    '        if (a > 0) { return a; } -> { return 1; }',
     '    }',
     '}',
     '',
@@ -264,7 +264,7 @@ test('semantic tokens color Java syntax and keep prose in dedicated spans', asyn
     out.push(`${lines[line].substr(ch, d[i + 2])}:${types[d[i + 3]]}`);
   }
   for (const want of ['/** Máy tính nhỏ. */:comment', 'class:keyword', 'Calc:class', 'int:type', 'add:method',
-    '->:operator', '1:number']) {
+    '->:keyword', 'return:keyword', '1:number']) {
     assert.ok(out.includes(want), `missing ${want} in ${out.join(' | ')}`);
   }
   assert.equal(out.filter((x) => /:humanProse(?:Verb)?$/.test(x)).map((x) => x.split(':')[0]).join(''),
@@ -310,7 +310,7 @@ test('semantic tokens use the same prose style with contextual emphasis for Viet
     `        ${sentence}`,
     `        ${noun}`,
     '        // Kiểm tra không được tô như động từ ở đây.',
-    '        -> a',
+    '        return a',
     '    }',
     '}',
   ].join('\n'));

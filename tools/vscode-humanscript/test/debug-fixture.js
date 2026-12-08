@@ -103,7 +103,7 @@ function makeFixture(root, language) {
     write('main.tscn', '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://src/main.gd" id="1"]\n[node name="Main" type="Node"]\nscript = ExtResource("1")\n');
   }
   write('human.manage', `modules:\n  app:\n    language: ${language}\n    main: ${owner}\n    src: src\n    human: human\n    sync: BIDIRECTIONAL\n`);
-  write(`human/${owner}.hs`, `class ${owner}${language === 'gdscript' ? ' extends Node' : ''} {\n    int target(int value) {\n        -> value + 5\n    }\n}\n`);
+  write(`human/${owner}.hs`, `class ${owner}${language === 'gdscript' ? ' extends Node' : ''} {\n    int target(int value) {\n        return value + 5\n    }\n}\n`);
   acceptFixture(root);
 }
 

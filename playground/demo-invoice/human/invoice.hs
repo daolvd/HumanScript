@@ -6,12 +6,12 @@ class invoice {
         purpose("Add up price times quantity for every line item.")
         Start sum at 0.
         For each item in items, add item.price * item.quantity to sum.
-        -> sum
+        return sum
     }
 
     Any withTax(amount, rate) {
         purpose("Add tax to an amount.")
-        -> amount + amount * rate
+        return amount + amount * rate
     }
 
     Any formatVnd(amount) {

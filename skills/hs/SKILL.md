@@ -7,7 +7,7 @@ metadata:
 ---
 # hs
 
-Use the `hs` CLI for initialization, synchronization, and native validation. Implement requested behavior in HumanScript and let the CLI generate and validate the native patch.
+Use the `hs` CLI for initialization, synchronization, and native validation. Implement requested behavior in HumanScript and let the CLI generate and validate the native patch. Use `return` to exit a function. After a braced `if` branch, write `-> { ... }` or `else { ... }` for the fallback.
 
 ## Init writes the project's agent files
 `hs init` installs `AGENTS.md` for all agents, `CLAUDE.md` for Claude Code, and this skill under `.claude/skills/hs/` and `.agents/skills/hs/`. When an agent does not discover skills automatically, read `AGENTS.md` and this skill from the project. Existing instructions and skill copies are preserved.

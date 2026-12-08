@@ -9,11 +9,16 @@ HumanScript cho phép viết logic ứng dụng trong file `.hs`, dùng câu ti�
 class Points {
     int afterFee(int balance, int fee) {
         int remaining = balance - fee;
-        Nếu remaining âm, trả về 0.
-        return remaining;
+        if (remaining < 0) {
+            Trả về 0 điểm.
+        } -> {
+            return remaining;
+        }
     }
 }
 ```
+
+Dùng `return` để thoát khỏi hàm. Sau khối `if`, dùng `-> { ... }` hoặc `else { ... }` cho nhánh chạy khi điều kiện sai. File cũ viết `-> giá_trị` thì sửa thành `return giá_trị`.
 
 ## HumanScript hoạt động thế nào
 

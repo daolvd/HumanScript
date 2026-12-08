@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { scanSource } = require('../src/scan');
+const { lowerElseArrows } = require('../src/langs/hs-branches');
 const { renderSkeleton } = require('../src/init');
 const { langFor, langForFile } = require('../src/langs');
 
@@ -56,6 +57,48 @@ const reviewed = (text) => text.replace(/purpose\("CHƯA XÁC NHẬN:[^"]*"\)/g,
 const planId = (out) => /Plan ([0-9a-f]{16})/.exec(out)[1];
 
 // ---------- scanning ----------
+
+test('only arrows following braced HumanScript if branches lower to else', () => {
+  const source = `class Calc {
+    int choose(int value) {
+        intent { Leave -> shorthand in this quoted instruction. }
+        String label = "if (x) {} -> {}";
+        java.util.function.IntUnaryOperator add = x -> x + 1;
+        if (value > 0) {
+            if (add.applyAsInt(value) > 2) {
+                return 2;
+            } /* fallback */ -> { return 1; }
+        }
+        -> {
+            return switch (value) { case 0 -> 0; default -> -1; };
+        }
+    }
+}`;
+  const scan = scanSource(source, 'hs');
+  assert.deepEqual(scan.errors ?? [], []);
+  const [member] = scan.members;
+  const offsets = member.elseArrows.map((offset) => member.start + offset);
+  assert.deepEqual(offsets, [source.indexOf('-> { return 1; }'), source.indexOf('-> {\n            return switch')]);
+  assert.equal(lowerElseArrows(member), member.text
+    .replace('-> { return 1; }', 'else { return 1; }')
+    .replace('-> {\n            return switch', 'else {\n            return switch'));
+});
+
+test('legacy returns and incomplete else arrows have source ranges', () => {
+  for (const body of [
+    '-> 1',
+    'purpose("Return one.")\n-> 1',
+    'if (true) {} -> 1',
+    'if (true) -> { return 1; }',
+    'while (true) {} -> {}',
+  ]) {
+    const source = `class A { int f() { ${body} } }`;
+    const { errors } = scanSource(source, 'hs');
+    assert.equal(errors?.length, 1, body);
+    assert.equal(errors[0].code, 'SYN002');
+    assert.equal(source.slice(errors[0].start, errors[0].end), '->');
+  }
+});
 
 test('JavaScript: class methods and top-level functions, constructors and calls are native-only', () => {
   const r = scanSource('class Calc {\n  constructor(p) { this.p = p; }\n  add(a, b) {\n    return a + b;\n  }\n}\nfunction twice(n) {\n  return n * 2;\n}\nmain();\n', 'javascript', 'src/calc.js');
@@ -187,7 +230,7 @@ test('Python: a HumanScript change becomes a method in the class, then the progr
     'src/main.py': 'from calc import Calc\nassert Calc().add(2, 3) == 5\nprint("DEMO PASS")\n',
   });
   const human = path.join(root, 'human', 'calc.hs');
-  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, '-> a + b\n        ') + '');
+  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, 'return a + b\n        ') + '');
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'def add(self, a, b):\n    return a + b\n' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   assert.equal(preview.code, 0, preview.err);
@@ -204,7 +247,7 @@ test('Python: a broken candidate is rejected by the native build and nothing is 
     'src/main.py': 'from calc import Calc\nprint("DEMO PASS")\n',
   });
   const human = path.join(root, 'human', 'calc.hs');
-  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, '-> a - b'));
+  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, 'return a - b'));
   const before = fs.readFileSync(path.join(root, 'src', 'calc.py'), 'utf8');
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'def add(self, a, b):\nreturn a - b\n' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
@@ -244,7 +287,7 @@ test('JavaScript: a new class created by sync is a new file that builds and runs
     'src/calc.js': 'class Calc {\n  add(a, b) {\n    return a + b;\n  }\n}\nmodule.exports = { Calc };\n',
     'src/main.js': 'const { Calc } = require("./calc");\nif (new Calc().add(2, 3) !== 5) throw new Error("add");\nconsole.log("DEMO PASS");\n',
   });
-  fs.writeFileSync(path.join(root, 'human', 'extra.hs'), 'class Extra {\n    Any half(n) {\n        -> n / 2\n    }\n}\n');
+  fs.writeFileSync(path.join(root, 'human', 'extra.hs'), 'class Extra {\n    Any half(n) {\n        return n / 2\n    }\n}\n');
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Extra.half/1': 'half(n) {\n  return n / 2;\n}' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   assert.match(preview.out, /src\/extra\.js \(new file\)/);
@@ -262,7 +305,7 @@ test('TypeScript: a typed member synced from HumanScript builds (syntax at least
     'src/main.ts': 'import { Calc } from "./calc.ts";\nif (new Calc().add(2, 3) !== 5) throw new Error("add");\nconsole.log("DEMO PASS");\n',
   });
   const human = path.join(root, 'human', 'calc.hs');
-  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, '-> a + b'));
+  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, 'return a + b'));
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'add(a: number, b: number): number {\n    return a + b;\n  }' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   const apply = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
@@ -279,7 +322,7 @@ test('Rust: a method with &self synced from HumanScript builds and the crate run
     'src/main.rs': 'mod calc;\nfn main() {\n    assert_eq!(calc::Calc.add(2, 3), 5);\n    println!("DEMO PASS");\n}\n',
   });
   const human = path.join(root, 'human', 'calc.hs');
-  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, '-> a + b'));
+  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./, 'return a + b'));
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Calc.add/2': 'pub fn add(&self, a: i32, b: i32) -> i32 {\n        a + b\n    }' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   assert.equal(preview.code, 0, preview.err);
@@ -307,7 +350,7 @@ test('Rust: a new class becomes a new file, its mod line is added to main.rs, an
     'src/main.rs': 'mod calc;\n\nfn main() {\n    println!("{}", calc::Calc.add(1, 2));\n}\n',
     'src/calc.rs': 'pub struct Calc;\n\nimpl Calc {\n    pub fn add(&self, a: i32, b: i32) -> i32 {\n        a + b\n    }\n}\n',
   });
-  fs.writeFileSync(path.join(root, 'human', 'extra.hs'), 'class Extra {\n    i32 half(i32 n) {\n        -> n / 2\n    }\n}\n');
+  fs.writeFileSync(path.join(root, 'human', 'extra.hs'), 'class Extra {\n    i32 half(i32 n) {\n        return n / 2\n    }\n}\n');
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Extra.half/1': 'pub fn half(&self, n: i32) -> i32 {\n        n / 2\n    }' }) };
   const preview = cli(['sync', 'a2b', '--dir', root], env);
   assert.match(preview.out, /src\/extra\.rs \(new file\)/);
@@ -397,11 +440,11 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   assert.equal(fs.readFileSync(baseline, 'utf8'), originalBaseline);
   assert.equal(fs.readFileSync(native, 'utf8'), originalNative);
 
-  const review = reviewed(initial).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Special@Price\.fee\/0\./, '-> 5');
+  const review = reviewed(initial).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Special@Price\.fee\/0\./, 'return 5');
   fs.writeFileSync(human, review);
   const env = { HS_MOCK_RENDERS: mockMap(t, {
     'a2b:Special@Price.fee/0': 'fn fee(&self) -> i32 { 5 }',
-    'b2a:Special@Price.fee/0': 'override int fee() { -> 6 }',
+    'b2a:Special@Price.fee/0': 'override int fee() { return 6 }',
   }) };
   preview = cli(['sync', 'a2b', '--dir', root]);
   apply = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
@@ -412,7 +455,7 @@ test('Rust traits round-trip, inherit defaults and validate overrides with Cargo
   preview = cli(['sync', 'b2a', '--dir', root]);
   apply = cli(['sync', 'b2a', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
   assert.equal(apply.code, 0, apply.err || apply.out);
-  assert.match(fs.readFileSync(human, 'utf8'), /override int fee\(\) \{ -> 6 \}/);
+  assert.match(fs.readFileSync(human, 'utf8'), /override int fee\(\) \{ return 6 \}/);
   assert.match(cli(['run', '--no-sync', '--dir', root]).out, /STANDARD=30 SPECIAL=26/);
   const rustTest = spawnSync('cargo', ['test', '--offline', '--quiet'], { cwd: root, encoding: 'utf8' });
   assert.equal(rustTest.status, 0, rustTest.stderr);
@@ -471,7 +514,7 @@ test('Godot runs a GDScript subclass with an inherited method and abstract overr
   assert.equal(run.code, 0, run.err || run.out);
   assert.match(run.out, /GDSCRIPT PASS 9/);
 
-  fs.writeFileSync(human, reviewed(child).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Child\.value\/0\./, '-> 11'));
+  fs.writeFileSync(human, reviewed(child).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Child\.value\/0\./, 'return 11'));
   const env = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Child.value/0': 'func value() -> int:\n    return 11' }) };
   const preview = cli(['sync', 'a2b', '--dir', root]);
   const apply = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
@@ -484,7 +527,7 @@ test('Godot runs a GDScript subclass with an inherited method and abstract overr
   const baseline = path.join(root, '.human/baseline.json');
   const accepted = fs.readFileSync(baseline, 'utf8');
   const original = fs.readFileSync(native, 'utf8');
-  fs.writeFileSync(human, fs.readFileSync(human, 'utf8').replace('-> 11', '-> 12'));
+  fs.writeFileSync(human, fs.readFileSync(human, 'utf8').replace('return 11', 'return 12'));
   const badEnv = { HS_MOCK_RENDERS: mockMap(t, { 'a2b:Child.value/0': 'func value() -> int:\n    return "invalid"' }) };
   const badPreview = cli(['sync', 'a2b', '--dir', root]);
   const badApply = cli(['sync', 'a2b', '--apply', '--plan', planId(badPreview.out), '--provider', 'mock', '--dir', root], badEnv);
@@ -506,7 +549,7 @@ test('Rust: staged Cargo build rejects a use after move and accepts a borrow', {
   const baseline = path.join(root, '.human/baseline.json');
   const original = fs.readFileSync(native, 'utf8');
   const accepted = fs.readFileSync(baseline, 'utf8');
-  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của main\.length\/1\./, 'Borrow the string within the function.\n        -> its byte length'));
+  fs.writeFileSync(human, reviewed(fs.readFileSync(human, 'utf8')).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của main\.length\/1\./, 'Borrow the string within the function.\n        return its byte length'));
   const preview = cli(['sync', 'a2b', '--dir', root]);
   assert.equal(preview.code, 0, preview.err);
   const args = ['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root];
@@ -542,7 +585,7 @@ test('Swift: sync preserves protocol conformance, override and argument labels',
   assert.match(mirror, /interface Scoring/);
   assert.match(mirror, /class Counter extends Score implements Scoring/);
   assert.match(mirror, /override Int value\(Int n\)/);
-  fs.writeFileSync(human, reviewed(mirror).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Counter\.value\/1\./, '-> n * 3'));
+  fs.writeFileSync(human, reviewed(mirror).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Counter\.value\/1\./, 'return n * 3'));
   const preview = cli(['sync', 'a2b', '--dir', root]);
   assert.equal(preview.code, 0, preview.err);
   const args = ['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root];
@@ -581,7 +624,7 @@ for (const [sdk, xcodeSdk] of [['iphonesimulator', 'iphoneos'], ['macosx', 'maco
     const run = cli(['run', '--dir', root]);
     assert.equal(run.code, 0, run.err || run.out);
     assert.ok(run.out.includes(`Swift type check passed (${sdk})`));
-    fs.writeFileSync(human, reviewed(original).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của TinyApp\.total\/1\./, '-> n * 3'));
+    fs.writeFileSync(human, reviewed(original).replace(/CHƯA XÁC NHẬN: mô tả hành vi quan sát được của TinyApp\.total\/1\./, 'return n * 3'));
     const preview = cli(['sync', 'a2b', '--dir', root]);
     assert.equal(preview.code, 0, preview.err);
     const applied = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], {

@@ -17,6 +17,7 @@ const { Diag, sha256, hashFile, exists, writeAtomic, writeNew, posix } = require
 const { scanTexts, scanSource, isBalanced } = require('./scan');
 const { readSide, mirrorFile, readProjectContext, nativeFiles, safeProjectPath, loadProject } = require('./project');
 const { langFor, scanner } = require('./langs');
+const { lowerElseArrows } = require('./langs/hs-branches');
 const { nativeContext } = require('./native-context');
 const { codeGraphLookup } = require('./codegraph');
 const { isJvmProject } = require('./langs/jvm-project');
@@ -349,6 +350,7 @@ function validateCandidate(member, key, kind, lang, requireOverride = false, exp
   }
   const wrapped = scanner(lang).wrap(member);
   const scan = scanSource(wrapped, lang);
+  if (scan.errors?.length) throw new Diag(2, `GEN001 candidate for ${key}: ${scan.errors[0].message}`);
   if (scan.unsupported.length || scan.members.length !== 1) {
     throw new Diag(2, 'GEN001 candidate must contain exactly one supported member');
   }
@@ -504,7 +506,8 @@ function applyLocked(root, cfg, mode, opts) {
   const relatedSymbols = renders.length ? codeGraphLookup(root, cfg, scanNative) : undefined;
   const reqs = renders.map((op) => ({
     model: cfg.providerModels?.[opts.provider],
-    dir: op.dir, key: op.key, kind: op.sourceKind, sourceText: op.sourceText,
+    dir: op.dir, key: op.key, kind: op.sourceKind,
+    sourceText: op.dir === 'a2b' ? lowerElseArrows(plan.scans.H.members.get(op.key)) : op.sourceText,
     targetText: op.adopt ? null : op.targetText, context: projectContext, purpose: op.purpose,
     humanHeader: op.dir === 'b2a' && op.sourceKind === 'method' ? scanNative.members.get(op.key).hsHeader : null,
     className: op.className, native: nativeContext(cfg, scanNative, op, relatedSymbols?.(op)), ...promptLabels(cfg, op.dir),

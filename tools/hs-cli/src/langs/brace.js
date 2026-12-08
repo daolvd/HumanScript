@@ -197,6 +197,7 @@ function addMember(ctx, headerRaw, start, end, hasBody, cls, purpose) {
   }
   const owner = info.owner || owner0;
   out.members.push({ ...info, className: owner, start, end, hasBody, text: text.slice(start, end), purpose });
+  if (hasBody && spec.scanBody) spec.scanBody(ctx, out.members.at(-1), start + headerRaw.length);
 }
 
 function scanRegion(ctx, from, to, cls, depth) {

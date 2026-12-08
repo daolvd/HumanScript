@@ -9,11 +9,16 @@ HumanScript lets you write application logic in `.hs` files by mixing structured
 class Points {
     int afterFee(int balance, int fee) {
         int remaining = balance - fee;
-        If remaining is negative, return 0.
-        return remaining;
+        if (remaining < 0) {
+            Return zero points.
+        } -> {
+            return remaining;
+        }
     }
 }
 ```
+
+Use `return` to exit a function. After a braced `if`, use `-> { ... }` or `else { ... }` when the condition is false. If an older file uses `-> value`, change it to `return value`.
 
 ## How HumanScript works
 

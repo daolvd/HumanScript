@@ -9,7 +9,7 @@ const { buildPrompt } = require('../src/providers');
 const { readProjectContext, CONTEXT_LIMIT } = require('../src/project');
 const { checks, doctorCommand } = require('../src/doctor');
 
-const req = { dir: 'a2b', key: 'Calc.add/2', kind: 'method', sourceText: 'int add(int a, int b) {\n    -> a + b\n}', targetText: null };
+const req = { dir: 'a2b', key: 'Calc.add/2', kind: 'method', sourceText: 'int add(int a, int b) {\n    return a + b\n}', targetText: null };
 
 test('the agent prompt carries project context as data, and omits it when absent', () => {
   const withCtx = buildPrompt({ ...req, context: 'Dự án máy tính đơn giản.' });
@@ -117,7 +117,7 @@ test('optional CodeGraph context uses current managed Java signatures for actual
 });
 
 test('purpose("...") and purpose { } are read for classes and function bodies, not as members', () => {
-  const src = 'class Calc {\n  purpose("Tính tổng.")\n  int add(int a, int b) {\n    purpose {\n      Cộng hai số.\n    }\n    -> a + b\n  }\n}\n';
+  const src = 'class Calc {\n  purpose("Tính tổng.")\n  int add(int a, int b) {\n    purpose {\n      Cộng hai số.\n    }\n    return a + b\n  }\n}\n';
   const r = scanSource(src, 'hs');
   assert.equal(r.types[0].purpose.text, 'Tính tổng.');
   assert.equal(r.members.length, 1);
@@ -126,7 +126,7 @@ test('purpose("...") and purpose { } are read for classes and function bodies, n
 });
 
 test('a comment is never a purpose', () => {
-  const r = scanSource('/** Mục đích: không phải purpose. */\nclass A {\n  int f() {\n    -> 1\n  }\n}\n', 'hs');
+  const r = scanSource('/** Mục đích: không phải purpose. */\nclass A {\n  int f() {\n    return 1\n  }\n}\n', 'hs');
   assert.equal(r.types[0].purpose, null);
   assert.equal(r.members[0].purpose, null);
 });

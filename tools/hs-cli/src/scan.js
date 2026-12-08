@@ -31,6 +31,15 @@ function scanTexts(entries, lang, opts = {}) {
   for (const { file, text } of entries) {
     const scan = scanSource(text, lang, file);
     files.set(file, { text, scan });
+    for (const issue of scan.errors ?? []) {
+      if (!opts.collect) {
+        const before = text.slice(0, issue.start);
+        const line = before.split('\n').length;
+        const column = issue.start - before.lastIndexOf('\n');
+        throw new Diag(2, `${issue.code} ${file}:${line}:${column} ${issue.message}`);
+      }
+      errors.push({ file, ...issue });
+    }
     for (const t of scan.types) {
       if (types.has(t.name)) {
         fail('SEM002', `class ${t.name} is declared in more than one file (${types.get(t.name).file}, ${file})`, file);

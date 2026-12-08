@@ -172,7 +172,7 @@ function lexHumanScript(text, names) {
       continue;
     }
     if (c === '-' && text[i + 1] === '>') {
-      push(i, 2, 'operator');
+      push(i, 2, names.elseArrows?.has(i) ? 'keyword' : 'operator');
       i += 2;
       continue;
     }
@@ -608,7 +608,11 @@ class Server {
       const offset = match.index + match[0].lastIndexOf(name);
       if (this.scopedMembers(ctx, offset)?.some((m) => m.name === name)) memberKeys.add(key);
     }
-    const spans = new Map(lexHumanScript(text, { classes, members, memberKeys }).map((span) => [span.off, span]));
+    const elseArrows = ctx.java?.elseArrows ?? new Set(
+      (ctx.side === 'H' ? ctx.index.H.files.get(ctx.rel)?.scan.members ?? [] : [])
+        .flatMap((member) => (member.elseArrows ?? []).map((offset) => member.start + offset)),
+    );
+    const spans = new Map(lexHumanScript(text, { classes, members, memberKeys, elseArrows }).map((span) => [span.off, span]));
     for (const [offset, role] of ctx.java?.roles ?? []) {
       if (!spans.has(offset) || spans.get(offset).len === role.len) spans.set(offset, role);
     }
@@ -685,7 +689,7 @@ class Server {
 
     if (!isBalanced(text)) add(0, 0, SEVERITY.error, 'SYN001', 'Dấu { } không cân bằng.');
     for (const e of [...index.H.errors, ...index.N.errors]) {
-      if (e.file === ctx.rel) add(0, 0, SEVERITY.error, e.code, e.message);
+      if (e.file === ctx.rel) add(e.start ?? 0, e.end ?? 0, SEVERITY.error, e.code, e.message);
     }
     if (!index.baseline) add(0, 0, SEVERITY.info, 'SYNC000', 'Chưa có baseline: chạy hs init để bắt đầu đồng bộ.');
 

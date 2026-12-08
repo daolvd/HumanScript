@@ -7,7 +7,7 @@ const ID = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 const PRIMITIVE = /^(?:boolean|byte|char|double|float|int|long|short|void|var|let|const)$/;
 const TYPE_NAME = /^[\p{Lu}_$][\p{L}\p{N}_$]*$/u;
 const PAREN_CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'synchronized']);
-const EXPRESSION_CONTROL = new Set(['return', 'throw', 'assert', 'yield', 'break', 'continue', '->']);
+const EXPRESSION_CONTROL = new Set(['return', 'throw', 'assert', 'yield', 'break', 'continue']);
 const CONTROL = new Set([...PAREN_CONTROL, ...EXPRESSION_CONTROL, 'else', 'try', 'do', 'finally', 'case', 'default']);
 const boundary = new Set([';', '{', '}', '\n']);
 
@@ -62,6 +62,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
   }
   // Recover body ranges while the user has yet to type some closing braces.
   const scan = scanSource(text + '\n' + '}'.repeat(Math.max(0, depth)), 'hs', file);
+  const elseArrows = new Set();
   function mark(token, type, mods = 0) {
     if (token && token.off < text.length) roles.set(token.off, { off: token.off, len: token.word.length, type, mods });
   }
@@ -81,6 +82,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
     mark(name, 'class', 1);
   }
   for (const member of scan.members) {
+    for (const offset of member.elseArrows ?? []) elseArrows.add(member.start + offset);
     const owner = scan.types.find((t) => t.name === member.className);
     const rows = tokens.filter((t) => t.off >= member.start && t.off < member.end);
     if (member.kind === 'field') {
@@ -141,12 +143,13 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
       const declEnd = assign >= 0 ? assign : header ? row.findIndex((t) => t.word === ')') : row.length;
       const decl = first === 'return' || declEnd < header ? null : readDeclaration(row.slice(header, declEnd), knownTypes);
       const locals = available(row[0].off);
-      const proseReturn = (first === 'return' || first === '->') && row.slice(1).some((t, i) =>
+      const proseReturn = first === 'return' && row.slice(1).some((t, i) =>
         i && ID.test(t.word) && ID.test(row[i].word)
         && !['new', 'instanceof'].includes(row[i].word) && t.word !== 'instanceof');
       const callOrAccess = ['(', '::', '=', '++', '--', '['].includes(row[1]?.word)
         || (row[1]?.word === '.' && ID.test(row[2]?.word ?? ''));
-      const blockHead = end.word === '{' && ['else', 'try', 'do', 'finally', 'intent', 'purpose'].includes(first);
+      const blockHead = elseArrows.has(row[0].off)
+        || (end.word === '{' && ['else', 'try', 'do', 'finally', 'intent', 'purpose'].includes(first));
       const flow = (PAREN_CONTROL.has(first) && row[1]?.word === '(') || EXPRESSION_CONTROL.has(first)
         || first === 'case' || (first === 'default' && row[1]?.word === ':');
       if (inPurpose !== null || proseReturn || !(decl || blockHead || flow || first === 'new'
@@ -194,7 +197,7 @@ function analyzeJavaEditor(text, file, knownTypes = new Set()) {
     }
     resolveRow({ word: '' });
   }
-  return { roles, available, codeOffsets, prose };
+  return { roles, available, codeOffsets, prose, elseArrows };
 }
 
 function importEdit(text, name) {

@@ -11,7 +11,7 @@ hs sync both      # shows differences between human/ and src/ (writes nothing)
 
 ## Change the code by changing the prose (a -> b)
 1. Open `human/invoice.hs` and change a description, for example in `withTax`:
-   `-> amount + amount * rate` becomes `-> Math.round(amount + amount * rate)`
+   `return amount + amount * rate` becomes `return Math.round(amount + amount * rate)`
    or write a sentence such as `Add the tax to amount and round to the nearest dong.`
 2. Run `hs run --provider claude`. The CLI sends only the changed member to the agent, checks the result,
    builds and runs it, and writes it only if that works. In Claude Code, type `/hs run`.

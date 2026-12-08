@@ -80,6 +80,19 @@ test('sync both with no edits is a no-op', (t) => {
   assert.match(r.out, /no changes/);
 });
 
+test('sync reports an obsolete arrow return before creating an apply plan', (t) => {
+  const proj = setup(t);
+  const human = 'human/GoogleService.hs';
+  const native = 'src/GoogleService.java';
+  const before = read(proj, native);
+  write(proj, human, read(proj, human).replace(PLACEHOLDER_RE, '        -> "old return"'));
+  const line = read(proj, human).split('\n').findIndex((text) => text.includes('->')) + 1;
+  const preview = sync(proj, ['a2b']);
+  assert.equal(preview.code, 2, preview.out);
+  assert.ok(preview.err.includes(`SYN002 ${human}:${line}:9`), preview.err);
+  assert.equal(read(proj, native), before);
+});
+
 test('sync get and set use a top-level boolean and preserve manifest comments and line endings', (t) => {
   const proj = setup(t);
   const original = read(proj, 'human.manage');
@@ -302,7 +315,7 @@ test('an unrecognized framework still supports native adoption and bidirectional
 
 test('a2b: human edit is rendered into Java, built, run, and the baseline is updated', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const preview = sync(proj, ['a2b']);
   assert.equal(preview.code, 0, preview.err);
   assert.match(preview.out, /render\s+a2b\s+GoogleService\.connect\/0/);
@@ -319,7 +332,7 @@ test('a2b: human edit is rendered into Java, built, run, and the baseline is upd
 
 test('apply without a confirmed plan id writes nothing (exit 3)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const r = sync(proj, ['a2b', '--apply', '--provider', 'mock'], { HS_MOCK_RENDERS: mockFile(t, {}) });
   assert.equal(r.code, 3);
@@ -328,9 +341,9 @@ test('apply without a confirmed plan id writes nothing (exit 3)', (t) => {
 
 test('apply with a stale plan id is refused (exit 3)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const id = planId(sync(proj, ['a2b']).out);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('-> http.get("https://google.com")', '-> http.get("https://google.com/")'));
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('return http.get("https://google.com")', 'return http.get("https://google.com/")'));
   const r = sync(proj, ['a2b', '--apply', '--plan', id, '--provider', 'mock'], { HS_MOCK_RENDERS: mockFile(t, {}) });
   assert.equal(r.code, 3);
   assert.match(r.err, /plan is [0-9a-f]{16}, not/);
@@ -367,7 +380,7 @@ test('a2b does not overwrite a native-only change (blocked, exit 5 on apply)', (
 
 test('changes on both sides are a conflict: preview exits 3 and nothing is written', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('return http.get("https://google.com");', 'return "ok";'));
   const human = read(proj, 'human/GoogleService.hs');
   const native = read(proj, 'src/GoogleService.java');
@@ -382,7 +395,7 @@ test('changes on both sides are a conflict: preview exits 3 and nothing is writt
 
 test('native build failure leaves every accepted file unchanged (exit 4)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const id = planId(sync(proj, ['a2b']).out);
   const map = mockFile(t, { 'a2b:GoogleService.connect/0': 'String connect() {\n    return undefinedSymbol;\n}' });
@@ -393,7 +406,7 @@ test('native build failure leaves every accepted file unchanged (exit 4)', (t) =
 
 test('provider output for the wrong member is rejected (GEN001, exit 2)', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const id = planId(sync(proj, ['a2b']).out);
   const map = mockFile(t, { 'a2b:GoogleService.connect/0': 'String other() {\n    return "x";\n}' });
@@ -406,7 +419,7 @@ test('provider output for the wrong member is rejected (GEN001, exit 2)', (t) =>
 test('adding then deleting a human method, deletion needs --allow-delete', (t) => {
   const proj = setup(t);
   const hs = read(proj, 'human/GoogleService.hs');
-  write(proj, 'human/GoogleService.hs', hs.replace(/\}\s*$/, '    int answer() {\n        -> 42\n    }\n}\n'));
+  write(proj, 'human/GoogleService.hs', hs.replace(/\}\s*$/, '    int answer() {\n        return 42\n    }\n}\n'));
   const add = sync(proj, ['a2b']);
   assert.match(add.out, /render\s+a2b\s+GoogleService\.answer\/0/);
   const map = mockFile(t, { 'a2b:GoogleService.answer/0': 'int answer() {\n    return 42;\n}' });
@@ -431,7 +444,7 @@ test('unknown direction, provider and missing agent are refused', (t) => {
   write(proj, 'human.manage', read(proj, 'human.manage').replace(/^provider:.*\n/m, ''));
   assert.equal(sync(proj, ['sideways']).code, 64);
   assert.equal(cli(['sync', 'a2b', '--provider', 'nope', '--dir', proj]).code, 64);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, 'return http.get("https://google.com")'));
   const id = planId(sync(proj, ['a2b']).out);
   assert.equal(sync(proj, ['a2b', '--apply', '--plan', id]).code, 6, 'rendering without an agent');
 });
@@ -445,7 +458,7 @@ test('sync direction aliases a>b, b>a and a<>b are accepted', (t) => {
 
 test('a2b: a new class in human/ creates its native file and gets its members', (t) => {
   const proj = setup(t);
-  write(proj, 'human/Tally.hs', 'class Tally {\n    int total(int a) {\n        -> a\n    }\n}\n');
+  write(proj, 'human/Tally.hs', 'class Tally {\n    int total(int a) {\n        return a\n    }\n}\n');
   const preview = sync(proj, ['a2b']);
   assert.equal(preview.code, 0, preview.err);
   assert.match(preview.out, /render\s+a2b\s+Tally\.total\/1\s+human\/Tally\.hs -> src\/Tally\.java \(new file\)/);
@@ -464,7 +477,7 @@ test('b2a: a new Java class creates its HumanScript file and gets its members', 
   const preview = sync(proj, ['b2a']);
   assert.equal(preview.code, 0, preview.err);
   assert.match(preview.out, /render\s+b2a\s+Extra\.one\/0/);
-  const map = mockFile(t, { 'b2a:Extra.one/0': 'int one() {\n    -> 1\n}' });
+  const map = mockFile(t, { 'b2a:Extra.one/0': 'int one() {\n    return 1\n}' });
   const r = sync(proj, ['b2a', '--apply', '--plan', planId(preview.out), '--provider', 'mock'], { HS_MOCK_RENDERS: map });
   assert.equal(r.code, 0, r.err);
   const hs = read(proj, 'human/Extra.hs');
@@ -535,7 +548,7 @@ test('sync FORWARD: a Java native edit is not synced back by a2b, and is named i
 function reviewedProject(t) {
   const proj = setup(t);
   const env = { HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return http.get("https://google.com");\n    }' }) };
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
   const p = cli(['sync', 'a2b', '--dir', proj], env);
   const a = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--dir', proj], env);
   assert.equal(a.code, 0, a.err || a.out);
@@ -544,7 +557,7 @@ function reviewedProject(t) {
 
 test('purpose-only edit in HumanScript is accepted without an agent (no --provider needed)', (t) => {
   const { proj } = reviewedProject(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(/purpose\("Reviewed\."\)\n(\s*-> http)/, 'purpose("Opens the Google page.")\n$1'));
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(/purpose\("Reviewed\."\)\n(\s*return http)/, 'purpose("Opens the Google page.")\n$1'));
   const p = cli(['sync', 'both', '--dir', proj]);
   assert.match(p.out, /accept\s+a2b\s+GoogleService\.connect\/0/);
   const a = cli(['sync', 'both', '--apply', '--plan', planId(p.out), '--dir', proj]);
@@ -564,7 +577,7 @@ test('comment-only edit in native code is accepted without an agent', (t) => {
 test('a HumanScript member with an unreviewed purpose is blocked and never sent to the agent', (t) => {
   const proj = setup(t);
   // Body written, purpose still unreviewed.
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
   const p = cli(['sync', 'a2b', '--dir', proj]);
   assert.match(p.out, /blocked\s+a2b\s+GoogleService\.connect\/0/);
   assert.match(p.out, /unreviewed/);
@@ -572,7 +585,7 @@ test('a HumanScript member with an unreviewed purpose is blocked and never sent 
 
 test('--prefer human resolves a conflict by rendering the human side; --prefer native the other way', (t) => {
   const { proj, env } = reviewedProject(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('-> http.get("https://google.com")', '-> http.get("https://google.com/a")'));
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace('return http.get("https://google.com")', 'return http.get("https://google.com/a")'));
   write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('"https://google.com"', '"https://google.com/b"'));
   assert.equal(cli(['sync', 'both', '--dir', proj]).code, 3);
   const h = cli(['sync', 'both', '--prefer', 'human', '--dir', proj]);
@@ -587,7 +600,7 @@ test('--prefer human resolves a conflict by rendering the human side; --prefer n
 
 test('the second check rejects a translation that drops part of its source (GEN002) and writes nothing', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
   const before = read(proj, 'src/GoogleService.java');
   const env = {
     HS_MOCK_RENDERS: mockFile(t, { 'a2b:GoogleService.connect/0': 'public String connect() {\n        return "x";\n    }' }),
@@ -610,7 +623,7 @@ test('the second check rejects a translation that drops part of its source (GEN0
 
 test('applying with the plan id of another mode names the right command', (t) => {
   const proj = setup(t);
-  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        -> http.get("https://google.com")'));
+  write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
   const p = cli(['sync', 'both', '--dir', proj]);
   const a = cli(['sync', 'a2b', '--apply', '--plan', planId(p.out), '--provider', 'mock', '--dir', proj]);
   assert.equal(a.code, 3);

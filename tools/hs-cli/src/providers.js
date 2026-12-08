@@ -29,6 +29,7 @@ function buildPrompt(req) {
       'Write readable HumanScript with Java-style declarations `Result name(Type parameter) { ... }`. Use `return` for returns. Keep the source parameter order and contract, including the arguments of a main function.',
       'Explain to a colleague who understands the task but does not know the native language. Use the project’s own terms and short everyday sentences for what comes in, what happens and what comes out. End prose conditions and cases with `:` and indent the action on the next line.',
       'An exact rule can use Java-style `if`, `for` or `while` with braces in the same body. Use parentheses for structured conditions and `&&`, `||`, `!` for Boolean operators when equivalent.',
+      'Write a structured fallback as `if (condition) { ... } -> { ... }` or use Java-style `else`. A standalone arrow always needs a preceding braced if branch and its own block.',
       'Use the supplied Java-style type names when present. Leave addresses, widths and other machine details out of the body when they do not affect behavior. When they do, explain the observable rule in plain language and keep the exact limit, default, ownership or evaluation behavior. An equivalent type name does not imply equivalent arithmetic.',
       'Describe what each step does and put any function name after the description in parentheses when needed to identify the call.',
       'Omit incidental implementation detail only when it has no observable effect. Use `intent { }` only for ambiguous sentences.',

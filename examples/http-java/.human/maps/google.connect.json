@@ -4,7 +4,7 @@
   "functionId": "google.connect",
   "buildId": "fixture-unbound",
   "sourceHashes": {
-    "human/GoogleService.hs": "695c4ee4bb71cf47eb6db159eff034b6d283446e10cd37450a87b31a1b9217ef",
+    "human/GoogleService.hs": "bb79f97b533bd630988eb828625a0a4d483a68f4474ef27f0ccbe541f3cc1e6a",
     "src/GoogleService.java": "52e3f3845d2319b0f50453ff3b5a2e1395c5f05e612c3f19dc4b24ae61fc6c59"
   },
   "records": [
@@ -15,7 +15,7 @@
         "startLine": 6,
         "startColumn": 9,
         "endLine": 6,
-        "endColumn": 42
+        "endColumn": 46
       },
       "stepIds": [
         "step-http"
