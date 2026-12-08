@@ -14,3 +14,6 @@ node_modules/
 **/.human/run/
 **/.human/journal/
 __pycache__/
+
+# Local experiments and IDE playgrounds
+/playground/

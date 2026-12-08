@@ -2,6 +2,8 @@
 
 **Tiếng Việt** · [English](README.md)
 
+[Tài liệu](docs/README.vi.md) · [Tải plugin IDE](docs/releases.vi.md) · [Phát hành lên Marketplace](docs/publishing.vi.md)
+
 HumanScript cho phép viết logic ứng dụng trong file `.hs`, dùng câu tiếng Việt hoặc tiếng Anh xen với cú pháp có cấu trúc. Sau khi đồng bộ, compiler và debugger của ngôn ngữ đích chạy mã native như một dự án bình thường. Agent tham gia vào bước chuyển đổi mã.
 
 ```text
@@ -62,7 +64,7 @@ Preview không gọi agent. Apply dùng plan ID đã duyệt và kiểm tra lạ
 
 - **IntelliJ IDEA và VS Code** tô màu method, field và biến theo cú pháp kiểu Java trong `.hs`, tô dòng tiếng Việt và in đậm từ được mô hình nhận diện là động từ. Cả hai có căn lề theo khối, format và gợi ý khi gõ. Chọn một kiểu có đúng một kết quả trong project được quản lý có thể tự chèn import vào `.hs`. [Kiểm thử trình soạn thảo](VALIDATION.md#mixed-java-and-vietnamese-editing-in-intellij-and-vs-code-2026-12-08)
 - **Debug** bắt đầu từ breakpoint ở lề file `.hs`. Khi có ánh xạ Steps đã duyệt, bảng **Human** và popup Steps đưa người dùng đến Step tương ứng trong `.hs`. Dùng **Step Into** để đi vào hàm được gọi, hoặc mở source native bằng liên kết riêng khi cần xem chi tiết. IntelliJ hiện giá trị runtime trong **Variables**. VS Code còn có thể hiện giá trị quan sát được trong **Human** và đánh dấu Step bị lỗi khi ngoại lệ ánh xạ tới đúng một Step. [Hướng dẫn debug IntelliJ](tools/intellij-humanscript/README.md#test-in-the-sandbox-ide) · [Hướng dẫn debug VS Code](tools/vscode-humanscript/README.md#debug-a-humanscript-project)
-- **Run** từ nút bên lề hàm `main` trong file `.hs` hoặc chọn **Current File** trên thanh công cụ IntelliJ. Nếu có thay đổi cần dịch và provider cần được duyệt, **Sync & Run** hiện plan rồi tự tiếp tục build và chạy khi sync thành công. Nút **Sync HumanScript** dùng để xem và duyệt plan riêng. [Hướng dẫn IntelliJ](tools/intellij-humanscript/README.md#run-and-sync-from-the-editor) · [Ví dụ mô hình nhận diện động từ bằng Rust](playground/demo-rust-verbs/)
+- **Run** từ nút bên lề hàm `main` trong file `.hs` hoặc chọn **Current File** trên thanh công cụ IntelliJ. Nếu có thay đổi cần dịch và provider cần được duyệt, **Sync & Run** hiện plan rồi tự tiếp tục build và chạy khi sync thành công. Nút **Sync HumanScript** dùng để xem và duyệt plan riêng. [Hướng dẫn IntelliJ](tools/intellij-humanscript/README.md#run-and-sync-from-the-editor)
 
 ## Bắt đầu
 

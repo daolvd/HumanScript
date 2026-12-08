@@ -2,6 +2,8 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
+[Documentation](docs/) · [IDE downloads](docs/releases.md) · [Marketplace publishing](docs/publishing.md)
+
 HumanScript lets you write application logic in `.hs` files by mixing structured syntax with sentences in English or Vietnamese. Once you sync the files, the target language's compiler and debugger run the native code as a regular project. An agent participates during code translation.
 
 ```text
@@ -62,7 +64,7 @@ The preview makes no provider calls. Apply uses the approved plan ID and recheck
 
 - **IntelliJ IDEA and VS Code** highlight Java-style methods, fields and variables in `.hs`, style Vietnamese prose with likely verbs in bold, indent blocks, and offer formatting and completion. Selecting a uniquely matched managed project type can add its import in `.hs`. [Editor validation](VALIDATION.md#mixed-java-and-vietnamese-editing-in-intellij-and-vs-code-2026-12-08)
 - **Debugging** starts with a breakpoint in the `.hs` gutter. With reviewed Step maps, the **Human** panel and Steps picker navigate Steps in `.hs`. **Step Into** enters the called method, and a separate link opens native source for details. IntelliJ shows live values in **Variables**. VS Code can also show observed values in **Human** and mark the failed Step when the exception maps to one Step. [IntelliJ debugger guide](tools/intellij-humanscript/README.md#test-in-the-sandbox-ide) · [VS Code debugger guide](tools/vscode-humanscript/README.md#debug-a-humanscript-project)
-- **Run** a HumanScript entry point from the gutter at `main` or select **Current File** in IntelliJ. If there are pending edits and the provider needs approval, **Sync & Run** shows the plan and continues to the native build after sync passes. Use the **Sync HumanScript** toolbar button to review a plan independently of Run. [IntelliJ guide](tools/intellij-humanscript/README.md#run-and-sync-from-the-editor) · [Rust verb-detection example](playground/demo-rust-verbs/)
+- **Run** a HumanScript entry point from the gutter at `main` or select **Current File** in IntelliJ. If there are pending edits and the provider needs approval, **Sync & Run** shows the plan and continues to the native build after sync passes. Use the **Sync HumanScript** toolbar button to review a plan independently of Run. [IntelliJ guide](tools/intellij-humanscript/README.md#run-and-sync-from-the-editor)
 
 ## Get started with a project
 
@@ -146,7 +148,7 @@ For a custom layout, select the source root with `hs init --target LANG --src PA
 | `human.manage`, `human.rules`, `project.context.md` | Build, sync policy and relevant project conventions |
 | `.human/baseline.json` and `.human/maps.json` | Accepted state and member mappings |
 | [`spec/`](spec/) and [`contracts/`](contracts/) | Language, compiler, debugger and data contracts |
-| [`examples/`](examples/) and [`playground/`](playground/) | Golden fixtures and runnable examples |
+| [`examples/`](examples/) | Golden fixtures and runnable examples |
 | [`implementation/`](implementation/) | Roadmap and tickets |
 
 Run `npm --prefix tools/hs-cli test` for the CLI checks and `python3 tools/validate_kit.py` for the kit schemas and fixtures. The validator requires PyYAML and jsonschema. A few target checks require their own toolchains. [Validation results](VALIDATION.md)

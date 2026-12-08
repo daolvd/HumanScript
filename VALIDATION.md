@@ -316,3 +316,16 @@ The IntelliJ action and run configuration are Java SDK glue. They reuse the exis
 | IntelliJ sandbox | The new branch syntax was exercised via the CLI. A request to open the Java fixture reached the sandbox, but the UI run was not completed. The preceding IntelliJ 2025.3.2 Sync & Run and debugger recordings apply to their recorded fixtures. |
 
 The parser records original arrow offsets and expands them to `else` in the translation and comparison prompts. Source hashes and member maps use the `.hs` text. The CLI, editor semantic tokens, examples and both READMEs use the new rule. No helper member was added to the generated Java. This fixture produced a native patch, member map and test evidence. It has no new Steps, typed IR, or runtime debugger trace.
+
+## 0.1.0 preview release preparation
+
+| Check | Result |
+| --- | --- |
+| Local playground | Removed 91 paths from the index. SHA-256 verification of all 91 local files exited 0. Git ignores new files under `playground/`. |
+| CLI tests, attempt 1 | `npm --prefix tools/hs-cli test` exited 0 in an isolated committed-source snapshot. 123 passed and two skipped because the selected Python lacked schema dependencies and Godot was unavailable. |
+| CLI tests, attempt 2 | Re-ran with `PYTHON` pointing to a Python 3.12 environment with schema dependencies. Exit 0, 124 passed and only the Godot runtime test skipped. `python tools/validate_kit.py` exited 0 in the same environment. |
+| IntelliJ build | `gradle --offline clean test buildPlugin verifyPluginStructure` exited 0 with JDK 21 and IDEA 2025.3.2. The `checkHumanWorkflow` task ran `WorkflowSmoke` on compiled Java. The JAR inside the rebuilt ZIP matches the JAR in the sandbox-tested distribution byte for byte. |
+| VS Code install and DAP tests | Isolated installation of the packaged VSIX in VS Code 1.149.0 exited 0. `node --test tools/vscode-humanscript/test/debug.test.js` exited 0 with 10 passes. The nine packaged files also present in the extension source tree matched byte for byte. |
+| Packages and documentation | ZIP and VSIX integrity and SHA-256 checks exited 0. Local guide links resolved in both languages. See the [preview packages](docs/releases.md), [checksums](docs/SHA256SUMS) and [Marketplace instructions](docs/publishing.md). |
+
+This pass used the committed source and previous native debugger recordings. It ran no new provider conversions or interactive debugger sessions and submitted neither package to an IDE Marketplace. It added no helpers.
