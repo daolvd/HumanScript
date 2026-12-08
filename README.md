@@ -61,6 +61,7 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 | `hs doctor` | Check tools and project files |
 | `hs sync a2b` | Preview HumanScript → native |
 | `hs sync b2a` | Preview native → HumanScript for a bidirectional project |
+| `hs sync b2a --adopt` | Include untouched method skeletons from `hs init` in the reverse preview |
 | `hs sync both` | Preview changes from both sides of a bidirectional project |
 | `hs run` | Validate or launch the native project according to its adapter |
 | `hs skill update` | Refresh the project's copy of the HumanScript agent skill |
@@ -68,6 +69,20 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 The accepted baseline lives in `.human/baseline.json`. Keep it and `.human/maps.json` with the project. `human.manage` selects the sync direction. `FORWARD` allows only `a2b`, while `BIDIRECTIONAL` allows both directions. The CLI surfaces competing edits to a member as a conflict. A metadata-only change can update the baseline without a provider call. A function's `purpose` is optional context.
 
 During apply, a second provider call checks the translation by default. If it reports `GEN002`, read the affected member and the reason for rejection in the CLI output. Exit code 2 covers translation and parse errors, 3 covers conflicts and stale plans, 4 covers native build or test failures, and 7 covers provider or I/O failures. A rejected apply leaves the accepted artifacts in place. [CLI exit codes](spec/11-cli-and-api.md) · [Security and testing](spec/10-testing-security.md)
+
+### Adopt an existing native project
+
+For a project using `BIDIRECTIONAL` sync, initialize it and preview which method bodies the provider will describe from the existing source.
+
+```sh
+hs init
+hs sync b2a --adopt
+hs sync b2a --adopt --apply --plan PLAN_ID --provider codex
+```
+
+Replace `PLAN_ID` with the ID from the preview. Apply checks the generated descriptions and validates a staged copy of the native project before writing the HumanScript, baseline and member mappings. It keeps the native source intact. Review the resulting `.hs` before using it as the basis for changes.
+
+Supported declarations, including a Java class's `main`, appear in the skeleton. Structured parts use Java-style declarations and blocks while keeping native types where needed. Some constructs stay native-only, and adoption can fail if a caller contract cannot be expressed in HumanScript, such as a Python parameter with a default value. C and C++ do not yet have adapters. [Adoption and sync rules](spec/04-sync.md)
 
 ### Use CodeGraph with Java
 

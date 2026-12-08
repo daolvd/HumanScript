@@ -55,10 +55,24 @@ function scanBoth(root, cfg) {
   };
 }
 
+function isInitialScaffold(member) {
+  if (!member?.hasBody || member.kind !== 'method') return false;
+  const { key, text } = member;
+  const lines = text.trim().split('\n').map((line) => line.trim());
+  if (!lines.shift().endsWith('{') || lines.pop() !== '}') return false;
+  // hs init previously included an optional placeholder purpose before the body.
+  if ([`purpose("CHƯA XÁC NHẬN: mục đích của ${key}.")`, `purpose("UNREVIEWED: purpose of ${key}.")`].includes(lines[0])) lines.shift();
+  return lines.length === 1 && [
+    `CHƯA XÁC NHẬN: mô tả hành vi quan sát được của ${key}.`,
+    `UNREVIEWED: describe the observed behavior of ${key}.`,
+  ].includes(lines[0]);
+}
+
 /** Compares the current scans with the baseline and returns the plan. */
 function computePlan(root, cfg, mode, options = {}) {
   const o = typeof options === 'boolean' ? { allowDelete: options } : options;
   const allowDelete = Boolean(o.allowDelete);
+  if (o.adopt && mode !== 'b2a') throw new Diag(64, '--adopt requires hs sync b2a');
   if (o.prefer && o.prefer !== 'human' && o.prefer !== 'native') throw new Diag(64, `--prefer must be human or native, not '${o.prefer}'`);
   if (!cfg.allowedModes.includes(mode)) {
     throw new Diag(6, `hs sync ${mode} is not allowed: human.manage sync is ${cfg.sync}, which allows ${cfg.allowedModes.join(', ')}`);
@@ -95,6 +109,16 @@ function computePlan(root, cfg, mode, options = {}) {
     const nbE = base.N[key] || null;
     const hCh = (hm ? hm.hash : null) !== (hbE ? hbE.hash : null);
     const nCh = (nm ? nm.hash : null) !== (nbE ? nbE.hash : null);
+    if (o.adopt && !hCh && !nCh && nm?.hasBody && isInitialScaffold(hm)) {
+      const op = planChange('N', key, { H, N, allowDelete, cfg });
+      if (op.action === 'render') {
+        op.adopt = true;
+        op.checkNative = true;
+        op.reason = 'initial adoption of an untouched HumanScript skeleton';
+      }
+      ops.push(op);
+      continue;
+    }
     if (!hCh && !nCh) continue;
     // Only comments or the purpose statement changed: behavior is the same, so no agent call is needed.
     const hMeta = hCh && hm && hbE && hbE.logic && hbE.logic === hm.logic;
@@ -328,7 +352,7 @@ function validateCandidate(member, key, kind, lang, requireOverride = false, exp
   if (requireOverride && !got.override) throw new Diag(2, `GEN001 candidate for ${key} must preserve override`);
   const candidateHeader = lang === 'python' ? got.text.split('\n', 1)[0].trim() : got.header;
   if (expectedHeader && candidateHeader !== expectedHeader) {
-    throw new Diag(2, `GEN001 candidate for ${key} must preserve the existing ${langFor(lang).label} declaration`);
+    throw new Diag(2, `GEN001 candidate for ${key} must preserve the existing ${scanner(lang).label} declaration`);
   }
   return member.trim();
 }
@@ -425,7 +449,7 @@ function applyLocked(root, cfg, mode, opts) {
   const plan = computePlan(root, cfg, mode, opts);
   if (!opts.planId || opts.planId !== plan.id) {
     let hint = '';
-    for (const other of opts.planId ? cfg.allowedModes : []) {
+    for (const other of opts.planId && !opts.adopt ? cfg.allowedModes : []) {
       if (other === mode) continue;
       try {
         if (computePlan(root, cfg, other, opts).id === opts.planId) hint = ` That id is the plan of mode ${other}: run hs sync ${other} --apply --plan ${opts.planId}.`;
@@ -465,7 +489,8 @@ function applyLocked(root, cfg, mode, opts) {
   const relatedSymbols = renders.length ? codeGraphLookup(root, cfg, scanNative) : undefined;
   const reqs = renders.map((op) => ({
     dir: op.dir, key: op.key, kind: op.sourceKind, sourceText: op.sourceText,
-    targetText: op.targetText, context: projectContext, purpose: op.purpose,
+    targetText: op.adopt ? null : op.targetText, context: projectContext, purpose: op.purpose,
+    humanHeader: op.dir === 'b2a' && op.sourceKind === 'method' ? scanNative.members.get(op.key).hsHeader : null,
     className: op.className, native: nativeContext(cfg, scanNative, op, relatedSymbols?.(op)), ...promptLabels(cfg, op.dir),
   }));
   // Agents run in parallel; each result is checked before anything is written.
@@ -478,7 +503,8 @@ function applyLocked(root, cfg, mode, opts) {
     const preserve = scanner(op.targetLang).preserveSignature;
     const existing = op.dir === 'a2b' && (typeof preserve === 'function' ? preserve(cfg) : preserve)
       ? plan.scans.N.members.get(op.key) : null;
-    const header = op.targetLang === 'python' ? existing?.text.split('\n', 1)[0].trim() : existing?.header;
+    const header = op.adopt && cfg.language === 'java' ? reqs[i].humanHeader
+      : op.targetLang === 'python' ? existing?.text.split('\n', 1)[0].trim() : existing?.header;
     candidates.set(op, validateCandidate(r.member, op.key, op.sourceKind, op.targetLang, op.requireOverride, header));
   });
   checkAgentResults(results);

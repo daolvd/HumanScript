@@ -27,11 +27,12 @@ const SYNC_USAGE = `Usage: hs sync <direction> [--provider NAME] [--apply --plan
   --apply    apply the plan whose id is given with --plan. Needs --provider when rendering.
   --provider claude | codex | agy   agent used to render members (text only, no tools, no repo access).
   --allow-delete   also delete members removed on the changed side.
+  --adopt         with b2a, include untouched method skeletons from hs init.
   --prefer human|native   resolve conflicts (both sides changed a member) by keeping that side.
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline.
   --no-verify      skip the second agent check that the translation matches its source.
   Edits to comments or purpose only are accepted without an agent call. A HumanScript member that still
-  has a CHƯA XÁC NHẬN / UNREVIEWED line is never sent to an agent.
+  has a CHƯA XÁC NHẬN / UNREVIEWED line is never used as forward translation input.
   Exit: 0 ok or no changes, 3 conflict/stale/plan mismatch, 5 blocked, 4 native build failed.
 `;
 
@@ -57,6 +58,7 @@ function parseSyncArgs(args) {
     if (arg === '--apply') opts.apply = true;
     else if (arg === '--allow-project-build') opts.allowProjectBuild = true;
     else if (arg === '--allow-delete') opts.allowDelete = true;
+    else if (arg === '--adopt') opts.adopt = true;
     else if (arg === '--no-verify') opts.noVerify = true;
     else if (arg === '--provider' || arg === '--plan' || arg === '--dir' || arg === '--prefer') {
       if (i + 1 >= args.length) throw new Diag(64, `hs sync: ${arg} requires a value`);
@@ -100,7 +102,8 @@ function runSync(args, out, err) {
       const providerHint = plan.ops.some((o) => o.action === 'render') ? ' --provider <claude|codex|agy>' : '';
       const buildHint = ['maven', 'gradle'].includes(cfg.build) && plan.ops.some((op) => op.checkNative || op.dir === 'a2b' && ['render', 'delete'].includes(op.action)) ? ' --allow-project-build' : '';
       const preferHint = opts.prefer ? ` --prefer ${opts.prefer}` : '';
-      out.write(`No files were changed. To apply: hs sync ${plan.mode} --apply --plan ${plan.id}${preferHint}${providerHint}${buildHint}\n`);
+      const adoptHint = opts.adopt ? ' --adopt' : '';
+      out.write(`No files were changed. To apply: hs sync ${plan.mode}${adoptHint} --apply --plan ${plan.id}${preferHint}${providerHint}${buildHint}\n`);
     }
     return hasConflict ? 3 : 0;
   }

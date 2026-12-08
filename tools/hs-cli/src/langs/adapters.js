@@ -147,6 +147,7 @@ const HS_SPEC = {
 
 const hsAdapter = {
   id: 'hs',
+  label: 'HumanScript',
   ext: '.hs',
   scan: (text, file) => scanBraces(text, HS_SPEC, file),
   balanced: braceBalanced,
@@ -225,11 +226,16 @@ function parseJsHeader(raw, owner, ctx, typed) {
   if (close < 0) return null;
   const paramsText = h.slice(p + 1, close).trim();
   let ret = 'Any';
+  let hsParams = paramsText;
   if (typed) {
     const after = h.slice(close + 1).trim();
     if (after.startsWith(':')) ret = after.slice(1).trim() || 'Any';
+    hsParams = splitTop(paramsText).map((param) => {
+      const named = /^([A-Za-z_$][\w$]*)\s*:\s*([^=]+)$/.exec(param.trim());
+      return named ? `${named[2].trim()} ${named[1]}` : param.trim();
+    }).join(', ');
   }
-  return makeMember('method', owner, before, countParams(paramsText), h, paramsText, ret, `${ret} ${before}(${paramsText})`);
+  return makeMember('method', owner, before, countParams(paramsText), h, paramsText, ret, `${ret} ${before}(${hsParams})`);
 }
 
 const JS_SPEC = {

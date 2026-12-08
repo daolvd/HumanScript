@@ -67,7 +67,7 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 - Preview chỉ đọc dữ liệu. Apply cần đúng **plan id** vừa xem và kiểm tra hash các file liên quan (CAS). Thay đổi mã native hoặc hợp đồng kế thừa phải qua bước kiểm tra native trên bản stage. Nếu kiểm tra lỗi, CLI giữ mã đã chấp nhận và thoát mã 4.
 - Xóa member cần `--allow-delete`.
 - Sửa chỉ comment hoặc `purpose` thì plan ghi `accept`: cập nhật baseline, **không gọi agent**.
-- Member HumanScript còn dòng `CHƯA XÁC NHẬN` / `UNREVIEWED` trong thân hàm bị chặn và **không được gửi cho agent**.
+- Chiều `a2b` chặn member HumanScript còn dòng `CHƯA XÁC NHẬN` / `UNREVIEWED` trong thân hàm.
 - Sau mỗi bản dịch, một lần gọi agent thứ hai **đối chiếu bản dịch với mô tả** (GEN002 nếu lệch, không ghi gì). Bỏ qua bằng `--no-verify`. Kết quả apply in ra từng member đã ghi.
 - Xung đột: `--prefer human` hoặc `--prefer native` để chọn bên giữ lại.
 - Agent chạy song song (`HS_CONCURRENCY`, mặc định 4).
@@ -84,6 +84,20 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 - Nên thêm vào `.gitignore` của project: `.human/journal/` và `.human/stage/` (cục bộ). `.human/baseline.json` và `.human/maps.json` nên được commit.
 
 Chạy test bằng `npm --prefix tools/hs-cli test`. Đặt `PYTHON` trỏ đến Python có PyYAML và jsonschema để kiểm tra manifest theo schema. Ca kiểm thử GDScript cần lệnh `godot` hoặc `HS_GODOT_BIN`.
+
+### Chuyển một dự án native có sẵn sang HumanScript
+
+Với dự án dùng `BIDIRECTIONAL`, khởi tạo rồi xem trước những thân hàm mà agent sẽ diễn đạt từ source hiện có.
+
+```sh
+hs init
+hs sync b2a --adopt
+hs sync b2a --adopt --apply --plan PLAN_ID --provider codex
+```
+
+Thay `PLAN_ID` bằng ID trong bản xem trước. Apply đối chiếu nội dung sinh ra và kiểm tra bản sao native trước khi ghi HumanScript, baseline và ánh xạ member. Source native được giữ nguyên. Đọc lại nội dung `.hs` trước khi dùng nó làm cơ sở để sửa logic.
+
+Các khai báo được adapter hỗ trợ, gồm cả `main` của class Java, có mặt trong khung ban đầu. Phần code có cấu trúc dùng chữ ký và block kiểu Java, giữ kiểu dữ liệu native khi cần. Một số cấu trúc chỉ có ở native. Nếu hợp đồng gọi hàm chưa biểu diễn được, chẳng hạn tham số Python có giá trị mặc định, bước đối chiếu có thể từ chối bản chuyển. C và C++ chưa có adapter. [Quy tắc chuyển đổi và đồng bộ](spec/04-sync.md)
 
 ### Dùng CodeGraph với bot dịch Java
 

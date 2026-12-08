@@ -68,7 +68,8 @@ test('JavaScript: class methods and top-level functions, constructors and calls 
 test('TypeScript: typed parameters, return types and the HumanScript header', () => {
   const r = scanSource('export class Calc {\n  add(a: number, b: number): number {\n    return a + b;\n  }\n}\n', 'typescript', 'src/calc.ts');
   assert.equal(r.members[0].key, 'Calc.add/2');
-  assert.equal(r.members[0].hsHeader, 'number add(a: number, b: number)');
+  assert.equal(r.members[0].hsHeader, 'number add(number a, number b)');
+  assert.equal(r.members[0].paramsText, 'a: number, b: number');
 });
 
 test('Python: indentation defines methods; __init__ is native-only; def at top level belongs to the file', () => {
@@ -78,6 +79,16 @@ test('Python: indentation defines methods; __init__ is native-only; def at top l
   assert.ok(r.unsupported.some((u) => /__init__/.test(u.text)));
   const cls = r.types.find((t) => t.name === 'Calc');
   assert.ok(cls.insertAt > src.indexOf('return a + b'), 'class insertion point is after its last method');
+});
+
+test('Python: adoption uses Java-style types while preserving native parameter text', () => {
+  const source = 'def pick(text: str = "a,)b", count: int = 12 // 3) -> str:\n    return text * count\n\ndef stop() -> None:\n    pass\n';
+  const { members } = scanSource(source, 'python', 'src/main.py');
+  assert.equal(members[0].key, 'main.pick/2');
+  assert.equal(members[0].hsHeader, 'str pick(str text, int count)');
+  assert.equal(members[0].paramsText, 'text: str = "a,)b", count: int = 12 // 3');
+  assert.equal(members[1].hsHeader, 'void stop()');
+  assert.equal(members[1].returnType, 'None');
 });
 
 test('Rust: impl block methods; &self is not counted; use and attributes are skipped', () => {
@@ -116,6 +127,47 @@ test('a Rust skeleton writes containers as class and keeps the Rust signature in
   const sk = renderSkeleton('src/calc.rs', 'impl Calc {\n    pub fn add(&self, a: i32) -> i32 {\n        a\n    }\n}\n', 'rust');
   assert.match(sk, /^class Calc \{/m);
   assert.match(sk, /i32 add\(i32 a\) \{/);
+});
+
+test('Java: initial adoption keeps main, rejects changed declarations and preserves the native file', {
+  skip: !toolAvailable('javac') && 'javac not installed',
+}, (t) => {
+  const header = 'public static void main(String[] args) throws Exception';
+  const original = `public class Main {\n    ${header} {\n        System.out.println(args.length);\n    }\n}\n`;
+  const root = project(t, { 'src/Main.java': original }, {}, ['--doc-lang', 'en']);
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+  const skeleton = read('human/Main.hs');
+  const baseline = read('.human/baseline.json');
+  assert.ok(skeleton.includes(header));
+  assert.match(skeleton, /UNREVIEWED: describe the observed behavior of Main\.main\/1/);
+  assert.match(cli(['sync', 'b2a', '--dir', root]).out, /no changes/i);
+  const preview = cli(['sync', 'b2a', '--adopt', '--dir', root]);
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, /render\s+b2a\s+Main\.main\/1/);
+  assert.match(preview.out, /hs sync b2a --adopt --apply/);
+  assert.equal(read('human/Main.hs'), skeleton);
+
+  const apply = (member, env = {}) => cli([
+    'sync', 'b2a', '--adopt', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root,
+  ], { HS_MOCK_RENDERS: mockMap(t, { 'b2a:Main.main/1': member }), ...env });
+  const invalid = apply('public static void main(String[] args) {\n    Print the number of arguments.\n}');
+  assert.equal(invalid.code, 2, invalid.err);
+  assert.match(invalid.err, /GEN001.*preserve the existing HumanScript declaration/);
+  const veto = apply(`${header} {\n    Print a message.\n}`, {
+    HS_MOCK_VERIFY: mockMap(t, { 'b2a:Main.main/1': { match: false, issues: ['omits the number of arguments'] } }),
+  });
+  assert.equal(veto.code, 2, veto.err);
+  assert.match(veto.err, /GEN002[\s\S]*omits the number of arguments/);
+  assert.equal(read('human/Main.hs'), skeleton);
+  assert.equal(read('src/Main.java'), original);
+  assert.equal(read('.human/baseline.json'), baseline);
+
+  const accepted = apply(`${header} {\n    Print the number of arguments.\n}`);
+  assert.equal(accepted.code, 0, accepted.err);
+  assert.match(read('human/Main.hs'), /Print the number of arguments/);
+  assert.equal(read('src/Main.java'), original);
+  assert.deepEqual(JSON.parse(read('.human/maps.json'))['Main.main/1'], { human: 'human/Main.hs', native: 'src/Main.java' });
+  assert.match(cli(['sync', 'b2a', '--adopt', '--dir', root]).out, /no changes/i);
 });
 
 // ---------- sync both ways with the mock provider, and a real build and run ----------

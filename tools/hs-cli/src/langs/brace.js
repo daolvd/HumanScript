@@ -10,7 +10,7 @@
 const { normalizeWs } = require('../util');
 
 /** Same-length copy of text where comments and string/char literal contents are blanked (newlines kept). */
-function mask(text) {
+function mask(text, { slashComments = true } = {}) {
   const out = text.split('');
   const n = text.length;
   const blank = (a, b) => {
@@ -20,14 +20,14 @@ function mask(text) {
   while (i < n) {
     const c = text[i];
     const d = text[i + 1];
-    if (c === '/' && d === '/') {
+    if (slashComments && c === '/' && d === '/') {
       let j = i;
       while (j < n && text[j] !== '\n') j++;
       blank(i, j);
       i = j;
       continue;
     }
-    if (c === '/' && d === '*') {
+    if (slashComments && c === '/' && d === '*') {
       let j = text.indexOf('*/', i + 2);
       j = j < 0 ? n : j + 2;
       blank(i, j);

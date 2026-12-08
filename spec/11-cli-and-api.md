@@ -1,6 +1,8 @@
 # 11 — CLI, service interfaces and storage
 The current Node CLI supports `hs init`, `hs sync`, `hs autosync`, `hs run`, `hs status`, `hs doctor`, `hs skill update` and `hs lsp`. `hs init` can adopt a supported native source tree when framework detection yields no match. Its project context records example file pairs, configuration paths and verified build metadata. `.human/maps.json` stores accepted member-to-file mappings. Translation requests draw the file pair for the requested member from the sync plan.
 
+`hs sync b2a --adopt` includes method skeletons from `hs init` whose HumanScript and native members still match the baseline. The preview shows each affected member. Apply takes the same flag, the preview's plan ID and a provider. It uses the standard translation comparison and staged native checks before writing HumanScript, the baseline and member mappings. The generated descriptions represent observed behavior and need human review before they are used as intent.
+
 `hs sync get`, `hs sync set true|false` and `hs sync recommend` read or update the autosync setting or report the current sync plan. `hs autosync --true` sets the flag, records explicit local provider authorization, and checks the forward plan immediately. `hs autosync --false` clears the flag and revokes authorization. `hs run` applies the forward plan before running when autosync is enabled. It tries authorized providers in manifest order when a CLI fails to complete a request. Invalid translations and native failures stop the run. `hs run --no-sync` skips the forward plan for that invocation.
 
 Proposed commands (not shipped):

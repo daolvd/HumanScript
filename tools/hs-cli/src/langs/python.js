@@ -6,52 +6,54 @@
 
 const path = require('path');
 const { normalizeWs } = require('../util');
-const { makeMember, snippet } = require('./brace');
+const { makeMember, snippet, mask, matchParen } = require('./brace');
 
 const PY_KEYWORD_STARTS = /^(import|from)\b/;
 
-/** Splits at commas outside brackets. */
+/** Splits at commas outside brackets and literals. */
 function splitParams(text) {
+  const masked = mask(text, { slashComments: false });
   const parts = [];
   let depth = 0;
-  let cur = '';
-  for (const ch of text) {
+  let start = 0;
+  for (let i = 0; i < masked.length; i++) {
+    const ch = masked[i];
     if ('([{'.includes(ch)) depth++;
     else if (')]}'.includes(ch)) depth--;
     if (ch === ',' && depth === 0) {
-      parts.push(cur);
-      cur = '';
-    } else cur += ch;
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
   }
-  if (cur.trim()) parts.push(cur);
+  parts.push(text.slice(start));
   return parts.map((p) => p.trim()).filter(Boolean);
-}
-
-/** Header of a def line: text before the colon that ends it (the colon after the parameter list). */
-function defHeader(line) {
-  const t = line.trim();
-  const close = t.lastIndexOf(')');
-  const colon = t.indexOf(':', Math.max(close, 0));
-  return normalizeWs(colon >= 0 ? t.slice(0, colon) : t);
 }
 
 /** Reads `def name(params) -> ret` into a member. Constructors (__init__) are native-only. */
 function parseDef(line, owner, inClass) {
-  const h = defHeader(line);
-  const m = /^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(h);
+  const raw = line.trim();
+  const m = /^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(raw);
   if (!m) return null;
   const name = m[1];
   if (name === '__init__') return null;
-  const p = h.indexOf('(');
-  const close = h.lastIndexOf(')');
+  const masked = mask(raw, { slashComments: false });
+  const p = m[0].length - 1;
+  const close = matchParen(masked, p);
   if (close < p) return null;
-  const paramsText = h.slice(p + 1, close).trim();
+  const colon = masked.indexOf(':', close);
+  const h = normalizeWs(colon >= 0 ? raw.slice(0, colon) : raw);
+  const paramsText = raw.slice(p + 1, close).trim();
   const parts = splitParams(paramsText);
   if (inClass && parts.length && /^(self|cls)\b/.test(parts[0])) parts.shift();
-  const after = h.slice(close + 1).trim();
+  const after = normalizeWs(raw.slice(close + 1, colon >= 0 ? colon : raw.length));
   const ret = after.startsWith('->') ? after.slice(2).trim() || 'Any' : 'Any';
-  const hsParams = parts.map((x) => x.replace(/\s*=.*$/, '').trim()).join(', ');
-  return makeMember('method', owner, name, parts.length, h, paramsText, ret, `${ret} ${name}(${hsParams})`);
+  const hsParams = parts.map((param) => {
+    const declaration = param.replace(/\s*=.*$/, '').trim();
+    const named = /^([A-Za-z_]\w*)\s*:\s*(.+)$/.exec(declaration);
+    return named ? `${named[2]} ${named[1]}` : declaration;
+  }).join(', ');
+  const hsReturn = ret === 'None' ? 'void' : ret;
+  return makeMember('method', owner, name, parts.length, h, paramsText, ret, `${hsReturn} ${name}(${hsParams})`);
 }
 
 function scanPython(text, file = '') {
