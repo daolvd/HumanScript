@@ -235,7 +235,7 @@ test('a broken human.manage is reported as PROJ001 on open files', async (t) => 
   c.close();
 });
 
-test('semantic tokens color keywords, types, comments, declarations and references, including prose', async (t) => {
+test('semantic tokens color Java syntax and keep prose in dedicated spans', async (t) => {
   const root = makeProject(t);
   fs.writeFileSync(path.join(root, 'human', 'Calc.hs'), [
     '/** Máy tính nhỏ. */',
@@ -251,7 +251,8 @@ test('semantic tokens color keywords, types, comments, declarations and referenc
   const hs = path.join(root, 'human', 'Calc.hs');
   const uri = open(c, hs);
   const res = await c.request('textDocument/semanticTokens/full', { textDocument: { uri } });
-  const types = ['keyword', 'type', 'class', 'method', 'property', 'comment', 'string', 'number', 'operator', 'decorator'];
+  const { result: { capabilities } } = await c.request('initialize', {});
+  const types = capabilities.semanticTokensProvider.legend.tokenTypes;
   const lines = fs.readFileSync(hs, 'utf8').split('\n');
   const out = [];
   let line = 0;
@@ -263,11 +264,11 @@ test('semantic tokens color keywords, types, comments, declarations and referenc
     out.push(`${lines[line].substr(ch, d[i + 2])}:${types[d[i + 3]]}`);
   }
   for (const want of ['/** Máy tính nhỏ. */:comment', 'class:keyword', 'Calc:class', 'int:type', 'add:method',
-    'Dùng:', 'Calc:class', 'add:method', '"cộng":string', '->:operator', '1:number']) {
-    if (want.endsWith(':')) continue;
+    '->:operator', '1:number']) {
     assert.ok(out.includes(want), `missing ${want} in ${out.join(' | ')}`);
   }
-  assert.ok(!out.some((x) => x.startsWith('cộng:')), 'plain prose words must not be colored');
+  assert.equal(out.filter((x) => /:humanProse(?:Verb)?$/.test(x)).map((x) => x.split(':')[0]).join(''),
+    'Dùng Calc.add/2 để cộng, không dùng cụm từ "cộng" trần.');
   c.close();
 });
 
@@ -295,4 +296,135 @@ test('semantic tokens cover full Java syntax and the func/function declaration w
     assert.ok(out.includes(want), `missing ${want} in ${out.join(' | ')}`);
   }
   c.close();
+});
+
+test('semantic tokens use the same prose style with contextual emphasis for Vietnamese verbs', async (t) => {
+  const root = makeProject(t);
+  const sentence = 'Tính tổng rồi kiểm tra kết quả.';
+  const noun = 'Tính năng mới đã có sẵn.';
+  const file = path.join(root, 'human', 'Menu.hs');
+  fs.writeFileSync(file, [
+    'class Menu {',
+    '    int pick(int a) {',
+    '        if (a > 0) { return a; }',
+    `        ${sentence}`,
+    `        ${noun}`,
+    '        // Kiểm tra không được tô như động từ ở đây.',
+    '        -> a',
+    '    }',
+    '}',
+  ].join('\n'));
+  const c = await openClient(t, root);
+  const uri = open(c, file);
+  const { result: { capabilities } } = await c.request('initialize', {});
+  const { result: { data } } = await c.request('textDocument/semanticTokens/full', { textDocument: { uri } });
+  const types = capabilities.semanticTokensProvider.legend.tokenTypes;
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  let line = 0;
+  let col = 0;
+  const tokens = [];
+  for (let i = 0; i < data.length; i += 5) {
+    const [delta, offset, width, type] = data.slice(i, i + 4);
+    line += delta;
+    col = delta ? offset : col + offset;
+    tokens.push({ line, type: types[type], text: lines[line].slice(col, col + width) });
+  }
+  assert.deepEqual(tokens.filter((t) => t.line === 3).map(({ type, text }) => [type, text]), [
+    ['humanProseVerb', 'Tính'], ['humanProse', ' tổng rồi '],
+    ['humanProseVerb', 'kiểm tra'], ['humanProse', ' kết quả.'],
+  ]);
+  assert.equal(tokens.filter((t) => t.line === 4).map((t) => t.text).join(''), noun);
+  assert.equal(tokens.find((t) => t.line === 4 && t.text.startsWith('Tính')).type, 'humanProse');
+  assert.deepEqual(tokens.filter((t) => t.line === 2 && t.type === 'keyword').map((t) => t.text), ['if', 'return']);
+  assert.deepEqual(tokens.filter((t) => t.line === 5).map((t) => t.type), ['comment']);
+  c.close();
+});
+
+test('document formatting indents code while preserving prose steps and multiline literal contents', async (t) => {
+  const root = makeProject(t);
+  const file = path.join(root, 'human', 'Calc.hs');
+  const lines = [
+    'class Calc {', 'int count(int a) {', 'if (a > 0) {',
+    '    Khi giá trị hợp lệ:', '        Kiểm tra liên kết.',
+    '    Lưu kết quả.', 'String label = """', ' } inside a literal', '  """;',
+    '/*', '  } inside a comment', ' */', 'return format(', 'a,', '1);',
+    '}', 'return 0;', '}', '}', '',
+  ];
+  fs.writeFileSync(file, lines.join('\r\n'));
+  const c = await openClient(t, root);
+  const uri = open(c, file);
+  const request = () => c.request('textDocument/formatting', {
+    textDocument: { uri }, options: { tabSize: 2, insertSpaces: false },
+  });
+  const { result } = await request();
+  for (const { range, newText } of result) {
+    const { start, end } = range;
+    assert.equal(start.line, end.line);
+    assert.equal(start.character, 0);
+    lines[start.line] = newText + lines[end.line].slice(end.character);
+  }
+  assert.deepEqual(lines, [
+    'class Calc {', '\tint count(int a) {', '\t\tif (a > 0) {',
+    '\t\t\tKhi giá trị hợp lệ:', '\t\t\t\t\tKiểm tra liên kết.',
+    '\t\t\tLưu kết quả.', '\t\t\tString label = """', ' } inside a literal', '  """;',
+    '\t\t\t/*', '  } inside a comment', ' */', '\t\t\treturn format(', '\t\t\t\ta,', '\t\t\t\t1);',
+    '\t\t}', '\t\treturn 0;', '\t}', '}', '',
+  ]);
+  c.notify('textDocument/didChange', { textDocument: { uri, version: 2 }, contentChanges: [{ text: lines.join('\r\n') }] });
+  assert.deepEqual((await request()).result, []);
+  c.close();
+});
+
+test('editor bridge identifies Java roles in a mixed unsaved method and offers a unique project import', (t) => {
+  const root = makeProject(t);
+  const file = 'human/Calc.hs';
+  const original = fs.readFileSync(path.join(root, file), 'utf8');
+  const text = [
+    'class Calc {',
+    '  int bias = 5;',
+    '  int target(int value) {',
+    '    int total = value + bias;',
+    '    Tính tổng rồi kiểm tra value.',
+    '    if (total > 0) { int nested = total; }',
+    '    Helper helper = new Helper();',
+    '    Hel',
+    '    return target(total);',
+    '  }',
+    '}',
+  ].join('\n');
+  function editor(operation, snapshot, position) {
+    const query = spawnSync(process.execPath, [BIN, 'ide', 'editor', root, file], {
+      input: JSON.stringify({ operation, text: snapshot, position }),
+      encoding: 'utf8',
+    });
+    assert.equal(query.status, 0, query.stderr);
+    return JSON.parse(query.stdout);
+  }
+
+  const spans = editor('highlights', text);
+  const words = (kind) => spans.filter(({ type }) => type === kind)
+    .map(({ off, len, mods }) => [text.slice(off, off + len), mods & 1]);
+  assert.deepEqual(words('method').sort(), [['target', 0], ['target', 1]]);
+  assert.deepEqual(words('parameter').sort(), [['value', 0], ['value', 1]]);
+  assert.deepEqual(words('property'), [['bias', 1], ['bias', 0]]);
+  assert.deepEqual(words('variable').sort(), [
+    ['helper', 1], ['nested', 1], ['total', 0], ['total', 0], ['total', 0], ['total', 1],
+  ]);
+
+  const caret = { line: 7, character: 7 };
+  const items = editor('completion', text, caret);
+  assert.ok(items.find(({ label, detail }) => label === 'total' && detail === 'int'));
+  assert.ok(!items.some(({ label }) => label === 'nested'));
+  assert.deepEqual(items.find(({ label }) => label === 'Helper').additionalTextEdits, [{
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+    newText: 'import Helper;\n',
+  }]);
+  assert.equal(editor('completion', 'import Helper;\n' + text, { ...caret, line: caret.line + 1 })
+    .find(({ label }) => label === 'Helper').additionalTextEdits, undefined);
+  assert.equal(editor('completion', text.replace('value.', 'Hel.'), { line: 4, character: 33 })
+    .find(({ label }) => label === 'Helper').additionalTextEdits, undefined);
+  fs.mkdirSync(path.join(root, 'src', 'ambiguous'));
+  fs.writeFileSync(path.join(root, 'src', 'ambiguous', 'Helper.java'), 'class Helper {}\n');
+  assert.equal(editor('completion', text, caret).find(({ label }) => label === 'Helper').additionalTextEdits, undefined);
+  assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), original);
 });

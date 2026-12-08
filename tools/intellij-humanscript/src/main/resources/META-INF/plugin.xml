@@ -9,6 +9,17 @@
     <depends optional="true" config-file="dev.humanscript.idea-withLsp.xml">com.intellij.modules.ultimate</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <fileType name="HumanScript" language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType" fieldName="INSTANCE"/>
+        <fileTypeOverrider implementation="dev.humanscript.idea.HumanFileType$Association"/>
+        <lang.parserDefinition language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Parser"/>
+        <lang.syntaxHighlighterFactory language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Highlighter"/>
+        <externalAnnotator language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Annotator"/>
+        <completion.contributor language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Completion"/>
+        <typedHandler implementation="dev.humanscript.idea.HumanEditor$AutoPopup"/>
+        <lang.braceMatcher language="HumanScript" implementationClass="dev.humanscript.idea.HumanFormatting$Braces"/>
+        <enterHandlerDelegate implementation="dev.humanscript.idea.HumanFormatting$Enter"/>
+        <formattingService implementation="dev.humanscript.idea.HumanFormatting"/>
+        <notificationGroup id="HumanScript Formatting" displayType="BALLOON"/>
         <xdebugger.breakpointType implementation="dev.humanscript.idea.HumanBreakpointType"/>
         <debugger.javaBreakpointHandlerFactory implementation="dev.humanscript.idea.HumanBreakpointHandlerFactory"/>
     </extensions>

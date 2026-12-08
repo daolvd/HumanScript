@@ -15,10 +15,13 @@ const { PLACEHOLDER_RE, exists, posix } = require('./util');
 const { mirrorFile, classShellText } = require('./project');
 const { isBalanced } = require('./scan');
 const { hierarchyIssues, visibleMembers, knownReceiver, hasHierarchy } = require('./hierarchy');
+const { analyzeJavaEditor, importEdit, projectImportNames } = require('./editor-java');
+const { formatIndentation } = require('./editor-format');
+const { proseStyles } = require('./prose-verbs');
 
 const VERSION = '0.1.0';
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 };
-const COMPLETION_KIND = { method: 2, field: 5, class: 7, keyword: 14 };
+const COMPLETION_KIND = { method: 2, field: 5, variable: 6, class: 7, keyword: 14 };
 const KEYWORDS = [
   'class', 'interface', 'abstract', 'override', 'extends', 'implements', 'impl', 'import', 'void', 'int', 'long', 'float', 'double',
   'boolean', 'String', 'Optional', 'List', 'Map', 'if', 'else', 'while', 'for', 'throws',
@@ -34,9 +37,8 @@ const STATUS_TEXT = {
   'no-baseline': 'chưa có baseline (hs init)',
 };
 const LABEL = { H: 'human', N: 'native' };
-// Semantic tokens use standard VS Code token types, so every theme colors them. TextMate grammar
-// colors can be missing in some themes; these do not depend on the theme's TextMate rules.
-const SEMANTIC_TYPES = ['keyword', 'type', 'class', 'method', 'property', 'comment', 'string', 'number', 'operator', 'decorator'];
+// Use the IDE's Java roles for structured code and two styles for HumanScript prose.
+const SEMANTIC_TYPES = ['keyword', 'type', 'class', 'method', 'property', 'comment', 'string', 'number', 'operator', 'decorator', 'parameter', 'variable', 'humanProse', 'humanProseVerb'];
 const SEMANTIC_MODIFIERS = ['declaration', 'documentation'];
 const TYPE_INDEX = Object.fromEntries(SEMANTIC_TYPES.map((t, i) => [t, i]));
 const MOD_BIT = { declaration: 1, documentation: 2 };
@@ -51,7 +53,6 @@ const HS_KEYWORDS = new Set([...JAVA_KEYWORDS, 'override', 'impl', 'main', 'inte
 const HS_TYPES = new Set(['boolean', 'byte', 'char', 'double', 'float', 'int', 'long', 'short', 'void', 'String', 'Object',
   'Optional', 'List', 'Map', 'Set']);
 const UNREVIEWED_WORDS = ['CHƯA XÁC NHẬN', 'UNREVIEWED'];
-
 const isIdChar = (c) => /[A-Za-z0-9_]/.test(c);
 
 function offsetAt(text, pos) {
@@ -110,7 +111,7 @@ function projectRootFor(absFile) {
 /**
  * Lexes HumanScript or Java text into colored spans. Comments, strings, numbers, keywords, types,
  * `->`, the unreviewed marker, class names and member references (both sides of the baseline) are
- * recognized. Plain prose words are not colored unless they are known symbols.
+ * recognized. The editor layers Java name roles and whole prose spans over these tokens.
  */
 function lexHumanScript(text, names) {
   const out = [];
@@ -313,6 +314,7 @@ class Server {
             hoverProvider: true,
             completionProvider: { triggerCharacters: ['.'] },
             codeActionProvider: true,
+            documentFormattingProvider: true,
             semanticTokensProvider: {
               legend: { tokenTypes: SEMANTIC_TYPES, tokenModifiers: SEMANTIC_MODIFIERS },
               full: true,
@@ -353,6 +355,12 @@ class Server {
         return this.completion(p.textDocument.uri, p.position);
       case 'textDocument/codeAction':
         return this.codeAction(p.textDocument.uri, p.context || {});
+      case 'textDocument/formatting': {
+        const ctx = this.context(p.textDocument.uri);
+        return this.formatting(ctx, p.options).map(({ off, len, newText }) => ({
+          range: rangeOf(ctx.text, off, off + len), newText,
+        }));
+      }
       case 'textDocument/semanticTokens/full':
         return { data: this.semanticTokens(p.textDocument.uri) };
       default:
@@ -421,7 +429,7 @@ class Server {
     const match = /\b([A-Za-z_]\w*)\s*\.\s*$/.exec(ctx.text.slice(0, offset));
     if (!match || !ctx.side) return null;
     const scan = ctx.index[ctx.side];
-    let owner = match[1];
+    let owner = ctx.java?.available(offset).find((b) => b.name === match[1])?.type ?? match[1];
     if (owner === 'this' || owner === 'self' || owner === 'super') {
       const type = [...scan.types.values()].find((t) => t.file === ctx.rel && offset >= t.start && offset < t.end);
       owner = owner === 'super' ? type?.parents?.[0] : type?.name;
@@ -530,26 +538,41 @@ class Server {
     return null;
   }
 
-  completion(uri, position) {
-    const ctx = this.context(uri);
+  completion(uri, position, ctx = this.context(uri)) {
     if (!ctx || !ctx.index) return { isIncomplete: false, items: [] };
     const items = [];
     const seen = new Set();
-    const push = (label, kind, detail) => {
+    const push = (label, kind, detail, options) => {
       if (seen.has(label)) return;
       seen.add(label);
-      items.push({ label, kind, detail });
+      items.push({ label, kind, detail, ...options });
     };
     const offset = position && ctx.text !== null ? offsetAt(ctx.text, position) : 0;
     const prefix = /[A-Za-z_]\w*$/.exec((ctx.text || '').slice(0, offset))?.[0] || '';
+    ctx.java = this.javaEditor(ctx);
     const scoped = offset && this.scopedMembers(ctx, offset - prefix.length);
     if (scoped) {
       for (const m of scoped) push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, `${m.className} · ${m.header}`);
       return { isIncomplete: false, items };
     }
+    for (const binding of ctx.java?.available(offset) ?? []) {
+      push(binding.name, binding.kind === 'property' ? COMPLETION_KIND.field : COMPLETION_KIND.variable,
+        binding.type || binding.kind, { sortText: `0:${binding.name}` });
+    }
+    const imports = ctx.java && projectImportNames(ctx.index, ctx.rel);
+    const prefixStart = offset - prefix.length;
+    const lineBefore = ctx.text?.slice(ctx.text.lastIndexOf('\n', prefixStart - 1) + 1, prefixStart) || '';
+    const inImport = /^\s*import\b/.test(lineBefore);
+    const suggestImport = prefix && !inImport && ctx.java?.codeOffsets.has(prefixStart);
     for (const s of ['H', 'N']) {
       for (const t of ctx.index[s].types.values()) {
-        if (t.kind !== 'trait-impl') push(t.name, COMPLETION_KIND.class, `${t.kind} (${LABEL[s]})`);
+        if (t.kind === 'trait-impl') continue;
+        const edit = suggestImport && imports?.has(t.name) && importEdit(ctx.text, t.name);
+        const options = edit && edit.offset < prefixStart
+          ? { additionalTextEdits: [{ range: rangeOf(ctx.text, edit.offset, edit.offset), newText: edit.newText }] }
+          : undefined;
+        const detail = `${t.kind} (${LABEL[s]}) · ${t.file}`;
+        push(t.name, COMPLETION_KIND.class, options ? `${detail} · import ${t.name}` : detail, options);
       }
       for (const m of ctx.index[s].members.values()) {
         push(m.name, m.kind === 'field' ? COMPLETION_KIND.field : COMPLETION_KIND.method, m.header);
@@ -559,11 +582,15 @@ class Server {
     return { isIncomplete: false, items };
   }
 
-  /** Encoded semantic tokens (LSP delta format) for the whole document, both sides. */
-  semanticTokens(uri) {
-    const ctx = this.context(uri);
-    if (!ctx || !ctx.index || ctx.text === null) return [];
+  javaEditor(ctx) {
+    if (ctx.side !== 'H' || ctx.index.cfg.language !== 'java' || ctx.text === null) return null;
+    const types = new Set([...ctx.index.H.types.keys(), ...ctx.index.N.types.keys()]);
+    return analyzeJavaEditor(ctx.text, ctx.rel, types);
+  }
+
+  editorSpans(ctx) {
     const { text } = ctx;
+    ctx.java = this.javaEditor(ctx);
     const classes = new Set();
     const members = new Map(); // member name -> 'method' | 'property'
     const memberKeys = new Set(); // `${Class}.${name}`
@@ -581,7 +608,28 @@ class Server {
       const offset = match.index + match[0].lastIndexOf(name);
       if (this.scopedMembers(ctx, offset)?.some((m) => m.name === name)) memberKeys.add(key);
     }
-    return encodeTokens(text, lexHumanScript(text, { classes, members, memberKeys }));
+    const spans = new Map(lexHumanScript(text, { classes, members, memberKeys }).map((span) => [span.off, span]));
+    for (const [offset, role] of ctx.java?.roles ?? []) {
+      if (!spans.has(offset) || spans.get(offset).len === role.len) spans.set(offset, role);
+    }
+    const prose = (ctx.java?.prose ?? []).sort((a, b) => a.off - b.off);
+    const syntax = [...spans.values()].sort((a, b) => a.off - b.off);
+    let next = 0;
+    return [...syntax.filter(({ off, len }) => {
+      while (next < prose.length && prose[next].off + prose[next].len <= off) next++;
+      return next === prose.length || off + len <= prose[next].off;
+    }), ...prose.flatMap((span) => proseStyles(text, span))];
+  }
+
+  formatting(ctx, options) {
+    if (ctx?.side !== 'H' || !ctx.index || ctx.text === null) return [];
+    return formatIndentation(ctx.text, options, this.javaEditor(ctx)?.prose ?? []);
+  }
+
+  /** Encoded semantic tokens (LSP delta format) for the whole document, both sides. */
+  semanticTokens(uri) {
+    const ctx = this.context(uri);
+    return ctx?.index && ctx.text !== null ? encodeTokens(ctx.text, this.editorSpans(ctx)) : [];
   }
 
   codeAction(uri, context) {

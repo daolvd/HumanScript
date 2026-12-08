@@ -8,6 +8,10 @@
     ["[", "]"],
     ["(", ")"]
   ],
+  "indentationRules": {
+    "increaseIndentPattern": "^((?!//).*?)(?:[({\\[]\\s*(?://.*)?|:\\s*)$",
+    "decreaseIndentPattern": "^\\s*[})\\]]"
+  },
   "autoClosingPairs": [
     { "open": "{", "close": "}" },
     { "open": "[", "close": "]" },

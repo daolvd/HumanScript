@@ -10,6 +10,7 @@ const { readDebugSnapshot, checkDebugSnapshot } = require('./debug');
 /** Read-only JSON for IDEs which do not expose custom LSP requests. Positions are zero-based. */
 function ideCommand(args, out) {
   const [action, dir, file, lineValue, columnValue] = args;
+  if (action === 'editor') return editorCommand(args, out);
   if (!['counterpart', 'steps', 'frame'].includes(action) || args.length !== 5 ||
       ![lineValue, columnValue].every((value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) {
     throw new Diag(64, 'usage: hs ide counterpart|steps|frame ROOT FILE LINE COLUMN (zero-based)');
@@ -59,6 +60,33 @@ function ideCommand(args, out) {
       };
     }
     checkDebugSnapshot(root, cfg, sources);
+  }
+  out.write(`${JSON.stringify(result)}\n`);
+  return 0;
+}
+
+/** Bridge the local editor services for hosts without standard LSP support. */
+function editorCommand(args, out) {
+  const [, dir, file] = args;
+  if (args.length !== 3) throw new Diag(64, 'usage: hs ide editor ROOT FILE (JSON request on stdin)');
+  const root = fs.realpathSync(dir);
+  const absolute = safeProjectPath(root, checkRelPath(file, 'editor file'));
+  if (projectRootFor(absolute) !== root || !file.endsWith('.hs')) {
+    throw new Diag(5, 'editor file must belong to this managed project');
+  }
+  const { text, operation, position, options } = JSON.parse(fs.readFileSync(0, 'utf8'));
+  if (typeof text !== 'string' || !['highlights', 'completion', 'format'].includes(operation)) {
+    throw new Diag(64, 'expected text and an editor operation');
+  }
+  const server = new Server(() => {});
+  const uri = pathToFileURL(absolute).href;
+  server.setDoc(uri, text);
+  const ctx = server.context(uri);
+  let result = [];
+  if (ctx?.side === 'H' && ctx.index) {
+    if (operation === 'highlights') result = server.editorSpans(ctx);
+    if (operation === 'format') result = server.formatting(ctx, options);
+    if (operation === 'completion') result = server.completion(uri, position, ctx).items;
   }
   out.write(`${JSON.stringify(result)}\n`);
   return 0;

@@ -29,6 +29,10 @@
           "humanscript"
         ],
         "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/humanscript.png",
+          "dark": "./media/humanscript.png"
+        },
         "filenamePatterns": [
           "**/human/**/*.hs"
         ]
@@ -39,6 +43,34 @@
         "language": "humanscript",
         "scopeName": "source.humanscript",
         "path": "./syntaxes/humanscript.tmLanguage.json"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "humanscript",
+        "scopes": {
+          "class": [
+            "entity.name.type.class.java"
+          ],
+          "method": [
+            "entity.name.function.java"
+          ],
+          "parameter": [
+            "variable.parameter.java"
+          ],
+          "property": [
+            "variable.other.object.property.java"
+          ],
+          "variable": [
+            "variable.other.local.java"
+          ],
+          "humanProse": [
+            "markup.quote.humanscript"
+          ],
+          "humanProseVerb": [
+            "markup.quote.humanscript"
+          ]
+        }
       }
     ],
     "commands": [
@@ -134,13 +166,32 @@
         "editor.semanticHighlighting.enabled": true
       },
       "editor.semanticTokenColorCustomizations": {
+        "[Dark Modern][Dark+]": {
+          "rules": {
+            "method.declaration:humanscript": "#e8bf6a",
+            "parameter:humanscript": "#83b6e7",
+            "variable:humanscript": "#a9cf8e",
+            "humanProse:humanscript": "#a7e4d2",
+            "humanProseVerb:humanscript": {
+              "foreground": "#a7e4d2",
+              "bold": true
+            }
+          }
+        },
+        "[Light Modern][Light+]": {
+          "rules": {
+            "method.declaration:humanscript": "#765308",
+            "parameter:humanscript": "#265b90",
+            "variable:humanscript": "#356b28",
+            "humanProse:humanscript": "#176151",
+            "humanProseVerb:humanscript": {
+              "foreground": "#176151",
+              "bold": true
+            }
+          }
+        },
         "rules": {
-          "event:humanscript": {
-            "foreground": "#e08a1e",
-            "bold": true
-          },
-          "macro:humanscript": {
-            "foreground": "#2f95dc",
+          "humanProseVerb:humanscript": {
             "bold": true
           }
         }
@@ -254,7 +305,18 @@
           "when": "inDebugMode"
         }
       ]
-    }
+    },
+    "semanticTokenTypes": [
+      {
+        "id": "humanProse",
+        "description": "HumanScript prose"
+      },
+      {
+        "id": "humanProseVerb",
+        "superType": "humanProse",
+        "description": "Verb in HumanScript prose"
+      }
+    ]
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
