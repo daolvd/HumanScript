@@ -23,6 +23,7 @@ function activate(context) {
     vscode.commands.registerCommand('humanscript.validateKit', validateKit),
     vscode.commands.registerCommand('humanscript.buildFixture', buildFixture),
     vscode.commands.registerCommand('humanscript.restartServer', restartServer),
+    vscode.commands.registerCommand('humanscript.newFile', newHumanScriptFile),
     vscode.commands.registerCommand('humanscript.goToCounterpart', goToCounterpart),
     vscode.commands.registerCommand('humanscript.sync.apply', manualSync),
     vscode.commands.registerCommand('humanscript.sync.get', getSync),
@@ -112,6 +113,61 @@ async function goToCounterpart() {
 async function restartServer() {
   if (client) await client.restart();
   vscode.window.showInformationMessage('HumanScript: language server restarted.');
+}
+
+async function newHumanScriptFile(resource) {
+  if (resource && resource.scheme !== 'file') return;
+  const doc = vscode.window.activeTextEditor?.document;
+  const root = resource ? undefined : syncProjectRoot(doc);
+  const humanRoot = root && path.join(root, 'human');
+  let directory = resource?.fsPath || humanRoot;
+  if (humanRoot && doc?.uri.scheme === 'file' && doc.uri.fsPath.startsWith(humanRoot + path.sep)) {
+    directory = path.dirname(doc.uri.fsPath);
+  }
+
+  try {
+    let managed = false;
+    for (let dir = directory; dir && dir !== path.dirname(dir); dir = path.dirname(dir)) {
+      if (path.basename(dir) === 'human' && fs.existsSync(path.join(path.dirname(dir), 'human.manage'))) {
+        managed = true;
+        break;
+      }
+    }
+    if (!managed || !(await fs.promises.stat(directory)).isDirectory()) {
+      vscode.window.showInformationMessage('Select a folder in a managed HumanScript source tree.');
+      return;
+    }
+
+    const kind = await vscode.window.showQuickPick([
+      { label: 'Class', declaration: 'class' },
+      { label: 'Interface', declaration: 'interface' },
+      { label: 'Empty File', declaration: '' },
+    ], { placeHolder: 'Choose a HumanScript file template' });
+    if (!kind) return;
+
+    const name = await vscode.window.showInputBox({
+      title: 'New HumanScript File',
+      prompt: 'Enter a name. The .hs extension is added automatically.',
+      validateInput(value) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*(?:\.hs)?$/.test(value)) {
+          return 'Use letters, digits and underscores, starting with a letter or underscore.';
+        }
+        const file = value.endsWith('.hs') ? value : value + '.hs';
+        if (fs.existsSync(path.join(directory, file))) return 'A file with this name already exists.';
+      },
+    });
+    if (!name) return;
+
+    const base = name.endsWith('.hs') ? name.slice(0, -3) : name;
+    const file = path.join(directory, base + '.hs');
+    const text = kind.declaration ? `${kind.declaration} ${base} {\n}\n` : '';
+    await fs.promises.writeFile(file, text, { flag: 'wx' });
+    await vscode.window.showTextDocument(vscode.Uri.file(file));
+  } catch (error) {
+    vscode.window.showErrorMessage(error.code === 'EEXIST'
+      ? 'A file with this name already exists.'
+      : `Could not create HumanScript file: ${error.message}`);
+  }
 }
 
 function syncProjectRoot(doc = vscode.window.activeTextEditor?.document) {

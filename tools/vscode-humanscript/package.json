@@ -75,6 +75,11 @@
     ],
     "commands": [
       {
+        "command": "humanscript.newFile",
+        "title": "HumanScript: New File",
+        "icon": "$(new-file)"
+      },
+      {
         "command": "humanscript.validateKit",
         "title": "HumanScript: Validate Kit"
       },
@@ -294,6 +299,13 @@
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "humanscript.newFile",
+          "when": "explorerResourceIsFolder && resourceScheme == file && resourcePath =~ /(^|[\\\\\\/])human([\\\\\\/]|$)/",
+          "group": "navigation@1"
+        }
+      ],
       "editor/title": [
         {
           "command": "humanscript.sync.apply",

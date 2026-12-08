@@ -32,6 +32,9 @@
     </projectListeners>
 
     <actions>
+        <action id="HumanScript.NewFile" class="dev.humanscript.idea.NewHumanScriptFileAction" text="HumanScript File">
+            <add-to-group group-id="NewGroup" anchor="first"/>
+        </action>
         <action id="HumanScript.Sync" class="dev.humanscript.idea.HumanSyncAction" text="Sync HumanScript"
                 description="Preview and apply the project's HumanScript sync plan" icon="AllIcons.Actions.Refresh">
             <add-to-group group-id="MainToolbarRight" anchor="before" relative-to-action="NewUiRunWidget"/>
