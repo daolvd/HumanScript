@@ -42,7 +42,9 @@ test('fresh project: creates the project files and nothing else', (t) => {
   assert.ok(fs.existsSync(path.join(proj, 'human.rules')));
   assert.ok(fs.existsSync(path.join(proj, 'project.context.md')));
   assert.ok(fs.existsSync(path.join(proj, 'human', '.gitkeep')));
-  assert.match(fs.readFileSync(path.join(proj, 'human.manage'), 'utf8'), /^project: shop-api$/m);
+  const manifest = fs.readFileSync(path.join(proj, 'human.manage'), 'utf8');
+  assert.match(manifest, /^project: shop-api$/m);
+  assert.match(manifest, /^autosync: true\nprovider: \[codex, claude, agy\]$/m);
   assert.deepEqual(fs.readdirSync(path.join(proj, 'src')), [], 'must not create native source');
   assert.deepEqual(
     listAll(proj).sort(),

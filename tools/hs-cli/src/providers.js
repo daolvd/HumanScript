@@ -79,25 +79,30 @@ function runAgent(command, args, input) {
 }
 
 const ADAPTERS = {
-  claude(prompt) {
+  claude(prompt, { model }) {
     // --tools "" disables every built-in tool: text in, text out.
     const args = ['-p', '--tools', '', '--output-format', 'text'];
     // HS_CLAUDE_MODEL picks the model (e.g. claude-haiku-5-5); unset, Claude Code's default is used.
-    if (process.env.HS_CLAUDE_MODEL) args.push('--model', process.env.HS_CLAUDE_MODEL);
+    const selectedModel = model || process.env.HS_CLAUDE_MODEL;
+    if (selectedModel) args.push('--model', selectedModel);
     return runAgent('claude', args, prompt);
   },
-  codex(prompt) {
+  codex(prompt, { model }) {
     const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-codex-'));
     const out = path.join(workdir, 'last.txt');
     try {
-      runAgent('codex', ['exec', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check', '-o', out, '-'], prompt);
+      const args = ['exec', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check', '-o', out];
+      if (model) args.push('--model', model);
+      runAgent('codex', [...args, '-'], prompt);
       return fs.readFileSync(out, 'utf8');
     } finally {
       fs.rmSync(workdir, { recursive: true, force: true });
     }
   },
-  agy(prompt) {
-    return runAgent('agy', ['-p', prompt, '--output-format', 'text', '--mode', 'plan'], undefined);
+  agy(prompt, { model }) {
+    const args = ['-p', prompt, '--output-format', 'text', '--mode', 'plan'];
+    if (model) args.push('--model', model);
+    return runAgent('agy', args, undefined);
   },
   mock(prompt, req) {
     // Test double: HS_MOCK_RENDERS is a JSON file mapping "<dir>:<key>" to the member text to return.

@@ -40,6 +40,10 @@ test('hs run only synchronizes before execution when autosync is true', (t) => {
   assert.equal(off.status, 0, off.stderr);
   assert.match(off.stdout, /autosync is off.*hs sync/);
   assert.match(off.stdout, /RUN OK/);
+  const requireCurrent = hs(root, ['run', 'human/Main.hs', '--require-current']);
+  assert.equal(requireCurrent.status, 3, requireCurrent.stderr);
+  assert.match(requireCurrent.stderr, /Sync HumanScript before running[\s\S]*Tool.one\/0/);
+  assert.doesNotMatch(requireCurrent.stdout, /RUN OK/);
   assert.equal(fs.readFileSync(native, 'utf8'), source);
   assert.equal(fs.readFileSync(baseline, 'utf8'), accepted);
   assert.match(hs(root, ['sync']).stdout, /render +a2b +Tool\.one\/0/);

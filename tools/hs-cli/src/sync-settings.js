@@ -91,8 +91,8 @@ function syncForward(base, cfg, opts, out, next) {
   const granted = opts.provider ? [opts.provider] : readAutoProviders(base);
   const providers = opts.provider || !cfg.providers.length ? granted : cfg.providers.filter((name) => granted.includes(name));
   if (!providers.length || (!opts.provider && cfg.providers.length > providers.length)) {
-    throw new Diag(6, `${pending.length} HumanScript change(s) not yet in native code (${pending.map((o) => o.key).join(', ')}). `
-      + 'Syncing needs an agent authorized for this project. Use /hs autosync --true in your agent CLI, or use hs run --provider NAME for this run. Nothing was run.');
+    throw new Diag(6, `AUT001 ${pending.length} HumanScript change(s) not yet in native code (${pending.map((o) => o.key).join(', ')}). `
+      + 'Syncing needs an agent authorized for this project. Review Sync & Run in IntelliJ, run hs autosync --true in a terminal, or use hs run --provider NAME for one run. Nothing was run.');
   }
   out.write(`${formatPlan(human, false)}\n`);
   for (const [index, provider] of providers.entries()) {
@@ -163,6 +163,38 @@ function isManagedSource(cfg, relative) {
   return (file.startsWith(`${cfg.human}/`) && file.endsWith('.hs')) || (inSource && file.endsWith(cfg.ext));
 }
 
+function needsProjectBuild(plan, cfg) {
+  return ['maven', 'gradle'].includes(cfg.build) && plan.ops.some((op) =>
+    op.checkNative || (op.dir === 'a2b' && ['render', 'delete'].includes(op.action)));
+}
+
+function providerLabel(cfg, name) {
+  const model = cfg.providerModels?.[name];
+  return model ? `${name} (${model})` : name;
+}
+
+function writeApplyHint(plan, cfg, opts, out) {
+  const needsProvider = plan.ops.some((op) => op.action === 'render');
+  const missingProvider = needsProvider && !opts.provider && !cfg.providers.length;
+  const args = ['hs', 'sync'];
+  if (opts.mode) args.push(opts.mode);
+  if (opts.adopt) args.push('--adopt');
+  args.push('--apply', '--plan', plan.id);
+  if (opts.provider) args.push('--provider', opts.provider);
+  if (opts.prefer) args.push('--prefer', opts.prefer);
+  if (opts.allowDelete) args.push('--allow-delete');
+  if (opts.noVerify) args.push('--no-verify');
+  if (opts.allowProjectBuild || needsProjectBuild(plan, cfg)) args.push('--allow-project-build');
+  out.write('No files were changed.\n');
+  if (missingProvider) {
+    out.write('Set provider in human.manage and preview again, or add --provider NAME to this command (claude, codex or agy).\n');
+  }
+  if (!opts.allowProjectBuild && needsProjectBuild(plan, cfg)) {
+    out.write(`Review the ${cfg.build} build and tests before passing --allow-project-build.\n`);
+  }
+  out.write(`From the project directory, apply the reviewed plan with:\n  ${args.join(' ')}\n`);
+}
+
 function recommend(root, cfg, savedFile, out) {
   const automatic = savedFile !== undefined;
   if (automatic && (!cfg.autosync || !isManagedSource(cfg, savedFile))) return 0;
@@ -183,11 +215,10 @@ function recommend(root, cfg, savedFile, out) {
     out.write('Resolve the conflicts or blocked changes above, then preview again.\n');
     return 0;
   }
-  const provider = plan.ops.some((op) => op.action === 'render') ? ` --provider ${cfg.providers[0] || 'claude'}` : '';
-  const build = ['maven', 'gradle'].includes(cfg.build) && plan.ops.some((op) => op.checkNative || op.dir === 'a2b' && op.action === 'render')
-    ? ' --allow-project-build' : '';
-  out.write(`Review the plan before applying.\n  hs sync ${plan.mode} --apply --plan ${plan.id}${provider}${build}\n`);
-  if (provider) out.write('Choose claude, codex or agy for --provider.\n');
+  if (cfg.providers.length && plan.ops.some((op) => op.action === 'render')) {
+    out.write(`Provider order: ${cfg.providers.map((name) => providerLabel(cfg, name)).join(', ')}.\n`);
+  }
+  writeApplyHint(plan, cfg, {}, out);
   return 0;
 }
 
@@ -226,4 +257,4 @@ function syncSettings(args, out) {
   return 0;
 }
 
-module.exports = { autosyncCommand, syncSettings, syncForward, readAutoProviders };
+module.exports = { autosyncCommand, syncSettings, syncForward, readAutoProviders, needsProjectBuild, writeApplyHint, providerLabel };

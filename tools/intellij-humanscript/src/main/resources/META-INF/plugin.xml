@@ -21,6 +21,9 @@
         <enterHandlerDelegate implementation="dev.humanscript.idea.HumanFormatting$Enter"/>
         <formattingService implementation="dev.humanscript.idea.HumanFormatting"/>
         <notificationGroup id="HumanScript Formatting" displayType="BALLOON"/>
+        <configurationType implementation="dev.humanscript.idea.HumanRunConfiguration$Type"/>
+        <runConfigurationProducer implementation="dev.humanscript.idea.HumanRunConfiguration$Producer"/>
+        <runLineMarkerContributor language="HumanScript" implementationClass="dev.humanscript.idea.HumanRunConfiguration$Marker"/>
         <xdebugger.breakpointType implementation="dev.humanscript.idea.HumanBreakpointType"/>
         <debugger.javaBreakpointHandlerFactory implementation="dev.humanscript.idea.HumanBreakpointHandlerFactory"/>
     </extensions>
@@ -29,6 +32,10 @@
     </projectListeners>
 
     <actions>
+        <action id="HumanScript.Sync" class="dev.humanscript.idea.HumanSyncAction" text="Sync HumanScript"
+                description="Preview and apply the project's HumanScript sync plan" icon="AllIcons.Actions.Refresh">
+            <add-to-group group-id="MainToolbarRight" anchor="before" relative-to-action="NewUiRunWidget"/>
+        </action>
         <group id="HumanScript.Actions" class="dev.humanscript.idea.HumanActions" text="HumanScript" popup="true">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>

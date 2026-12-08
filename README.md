@@ -34,11 +34,30 @@ flowchart TD
 
 The preview makes no provider calls. Apply uses the approved plan ID and rechecks source files before publishing. A failed comparison or build leaves the accepted files usable. Support for Steps, typed IR and debugging varies by adapter. In `BIDIRECTIONAL` mode you can also review changes from native code using `b2a`. [Sync rules](spec/04-sync.md) · [Steps and source maps](spec/03-ir-and-mapping.md)
 
+## Current support
+
+### Native languages
+
+`hs init` and `hs sync` work with one native module at a time. Adoption reads recognized declarations and can populate their `.hs` bodies using Java-style signatures and everyday language. Forward sync writes code for the project's original language. Constructors and other declarations outside the adapter's scope stay in native source. [Sync rules](spec/04-sync.md) · [Adapter reference](spec/08-target-adapters.md)
+
+| Language | What can be adopted and synced | Native validation and run | Debug from `.hs` |
+| --- | --- | --- | --- |
+| Java | Class methods including `main`, with supported class and interface contracts | JDK 21 for standalone apps. Single-module Maven and Gradle projects, including Spring Boot, can run their offline `test` task with `--allow-project-build`. | IntelliJ IDEA. VS Code for `build: javac`. |
+| JavaScript | Top-level named functions and class methods. Top-level calls stay native. | Node.js syntax check and script launch. | VS Code |
+| TypeScript | Named functions and class methods with supported type signatures. Type aliases and namespaces stay native. | `tsc` for type checking when installed. Otherwise, syntax checking and script launch require Node.js with type stripping. | VS Code |
+| Python | Top-level functions and class methods. A default argument can block adoption if the generated declaration loses its calling behavior. | Python syntax check and script launch. Use the native environment to run FastAPI and LangChain apps. | VS Code |
+| Rust | Top-level functions including `main`, methods in `impl` blocks and simple traits. Macro definitions and generic trait implementations stay native. | Cargo builds the crate and can launch its binary. | VS Code |
+| GDScript | Script methods and simple named inheritance. Scenes, signals and nested classes stay native. | Godot 4.5+ validates scripts headlessly and can launch a configured script. Requires a root `project.godot`. Set `HS_GODOT_BIN` if Godot is outside `PATH`. | VS Code with a running Godot editor |
+| C# | Simple classes, interfaces, abstract methods and overrides. Partial classes and explicit interface implementations stay native. | Staged build support is limited to one dependency-free SDK project. Runtime validation with .NET is pending. | Pending |
+| Swift | Simple functions, types, protocols and overrides. Extensions and generic declarations stay native. | Standalone compilation with `swiftc`. App projects can use SDK type checking and launch through Xcode. | Pending |
+
+**Validation coverage.** Codex adoption passed with the default comparison on Java, Rust and a Python fixture with required arguments. Java and Rust also passed real-provider forward sync in fixture workflows. The automated suite uses mock translations with native toolchains for additional targets. C, C++, Go and Kotlin have no adapter in this kit. [Test results and per-attempt logs](VALIDATION.md)
+
 ### Work in your IDE
 
-- **IntelliJ IDEA** opens `.hs` with HumanScript Kit. For Java, set a breakpoint in the `.hs` gutter, inspect **Human** when the debugger pauses, and open Java source for details when needed. [IntelliJ plugin and guide](tools/intellij-humanscript/README.md)
-- **VS Code** supports editing `.hs`, reviewing sync recommendations, and debugging from HumanScript on the runtimes listed in its guide. [VS Code extension](tools/vscode-humanscript/README.md)
-- **Rust in IntelliJ** uses JetBrains' Rust plugin to run and test with Cargo. HumanScript gutter breakpoints and the Human debug panel in the current IntelliJ plugin are integrated with Java. [Verb-detection starter project](playground/demo-rust-verbs/) · [Validation report](playground/demo-rust-verbs/VALIDATION.md)
+- **IntelliJ IDEA and VS Code** highlight Java-style methods, fields and variables in `.hs`, style Vietnamese prose with likely verbs in bold, indent blocks, and offer formatting and completion. Selecting a uniquely matched managed project type can add its import in `.hs`. [Editor validation](VALIDATION.md#mixed-java-and-vietnamese-editing-in-intellij-and-vs-code-2026-12-08)
+- **Debugging** starts with a breakpoint in the `.hs` gutter. With reviewed Step maps, the **Human** panel and Steps picker navigate Steps in `.hs`. **Step Into** enters the called method, and a separate link opens native source for details. IntelliJ shows live values in **Variables**. VS Code can also show observed values in **Human** and mark the failed Step when the exception maps to one Step. [IntelliJ debugger guide](tools/intellij-humanscript/README.md#test-in-the-sandbox-ide) · [VS Code debugger guide](tools/vscode-humanscript/README.md#debug-a-humanscript-project)
+- **Run** a HumanScript entry point from the gutter at `main` or select **Current File** in IntelliJ. If there are pending edits and the provider needs approval, **Sync & Run** shows the plan and continues to the native build after sync passes. Use the **Sync HumanScript** toolbar button to review a plan independently of Run. [IntelliJ guide](tools/intellij-humanscript/README.md#run-and-sync-from-the-editor) · [Rust verb-detection example](playground/demo-rust-verbs/)
 
 ## Get started with a project
 
@@ -59,6 +78,7 @@ hs sync a2b --apply --plan PLAN_ID --provider codex
 | --- | --- |
 | `hs status` | Show project state and suggested next steps |
 | `hs doctor` | Check tools and project files |
+| `hs sync` | Use the direction and provider order in `human.manage`. Review and apply in an interactive terminal. |
 | `hs sync a2b` | Preview HumanScript → native |
 | `hs sync b2a` | Preview native → HumanScript for a bidirectional project |
 | `hs sync b2a --adopt` | Include untouched method skeletons from `hs init` in the reverse preview |
@@ -84,8 +104,6 @@ Replace `PLAN_ID` with the ID from the preview. Apply checks the generated descr
 
 The preview lists functions it can adopt, including recognized entry points such as Java's `main`, and counts native-only entries by file. HumanScript uses familiar Java-style declarations and blocks. Explain the work in everyday language, such as “Add one item to the cart.” Keep rules that affect the result, such as a maximum count, and use structured code where it makes an exact rule easier to read. In Rust, `i32` appears as `int` and `bool` as `boolean`. Types with platform-specific behavior, such as `usize`, retain their native names.
 
-Coverage depends on the adapter. Some constructs, such as Rust macro definitions, stay in native source. The comparison can reject a translation when it loses a calling rule, such as a Python argument with a default value. C and C++ are outside the current adapter set. [Adoption and sync rules](spec/04-sync.md) · [Adapter limits](spec/08-target-adapters.md)
-
 ### Use CodeGraph with Java
 
 With CodeGraph installed, run these commands in the directory that contains `human.manage`.
@@ -100,13 +118,22 @@ Replace `PLAN_ID` with the ID from the preview. The provider receives the change
 
 ### Sync before running
 
-To opt in, list the providers in priority order in `human.manage`, for example `provider: [codex, claude, agy]`, and run `hs autosync --true` once for this checkout. The first authorization also checks pending changes. After that, `hs run` syncs through the same comparison and native gates before launching. It tries the next authorized provider if the current provider is unavailable or the request fails. Conflicts, rejected translations and native validation failures stop the run.
+`hs init` includes these defaults in new manifests.
 
-Use `hs autosync --false` to turn it off and revoke local provider authorization. `hs run --no-sync` uses the accepted native code for that invocation. IDE actions can show or change the setting and recommend a sync. Provider authorization uses the CLI. Native IDE Run configurations launch the selected native target. [Sync before run](spec/04-sync.md#opt-in-forward-sync-before-run)
+```yaml
+autosync: true
+provider: [codex, claude, agy]
+```
 
-## Targets and project layout
+Use `provider: [codex --model MODEL_ID, claude, agy]` to choose a model for Codex. `--mode` is also accepted as an alias. With no model specified, each provider uses its current default. Provider options are limited to model selection.
 
-The CLI supports a single native module in Java, JavaScript, TypeScript, Python, Rust, GDScript, C# or Swift. Supported declarations and validation depend on the adapter. Rust uses Cargo and supports top-level module files. For a custom layout, use `hs init --target LANG --src PATH`. Maven and Gradle validation runs offline after opting into the project build with `--allow-project-build`. Use the normal framework and IDE launchers for framework apps. [Target adapters and limits](spec/08-target-adapters.md)
+To authorize automatic sync in this checkout, run `hs autosync --true` once in a terminal. It also checks pending changes. IntelliJ's **Sync & Run** approves the displayed plan for that run. Both flows check the translation and run native validation before launching. The next provider is tried if the current provider cannot complete the request. Conflicts, rejected translations and native validation failures stop the run.
+
+Use `hs autosync --false` to revoke local authorization and turn autosync off. `hs run --no-sync` uses the accepted native code for that CLI invocation. [Sync before run](spec/04-sync.md#opt-in-forward-sync-before-run)
+
+## Project layout
+
+For a custom layout, select the source root with `hs init --target LANG --src PATH`. Use the normal framework and IDE launchers for framework apps. [Target adapters and limits](spec/08-target-adapters.md)
 
 | Location | What it contains |
 | --- | --- |

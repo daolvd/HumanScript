@@ -10,6 +10,28 @@ const { langFor } = require('./langs');
 const { SWIFT_SDKS } = require('./langs/swift');
 const { AGENT_PROVIDERS } = require('./providers');
 const ASGI_ENTRY = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$/;
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$/;
+
+function parseProviders(rest, lineNo) {
+  const where = `human.manage line ${lineNo}: provider`;
+  const value = unquote(rest);
+  const list = value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value;
+  const providers = new Map();
+  for (const entry of list.split(',')) {
+    const [name, flag, model, ...extra] = unquote(entry).split(/ +/);
+    if (!AGENT_PROVIDERS.includes(name) || providers.has(name)) {
+      throw new Diag(2, `${where} must be an agent name or a list of distinct names: [${AGENT_PROVIDERS.join(', ')}]`);
+    }
+    if (flag === '--yolo' || extra.includes('--yolo')) {
+      throw new Diag(5, `${where} ${name}: --yolo is blocked; agents must run with limited permissions`);
+    }
+    if (flag !== undefined && (!['--model', '--mode'].includes(flag) || !MODEL_ID.test(model ?? '') || extra.length)) {
+      throw new Diag(2, `${where} ${name}: expected ${name} [--model MODEL_ID] (--mode is an alias)`);
+    }
+    providers.set(name, model);
+  }
+  return providers;
+}
 
 function unquote(s) {
   const t = s.trim();
@@ -56,13 +78,7 @@ function parseManifest(text) {
       if (indent || Object.hasOwn(root, key)) {
         throw new Diag(2, `human.manage line ${lineNo}: declare provider once at the top level`);
       }
-      const value = parseScalar(rest, lineNo);
-      const providers = Array.isArray(value) ? value : [value];
-      if (!providers.length || new Set(providers).size !== providers.length
-          || providers.some((name) => !AGENT_PROVIDERS.includes(name))) {
-        throw new Diag(2, `human.manage line ${lineNo}: provider must be an agent name or a list of distinct names: [${AGENT_PROVIDERS.join(', ')}]`);
-      }
-      root.provider = providers;
+      root.provider = parseProviders(rest, lineNo);
       return;
     }
     if (rest === '') {
@@ -138,7 +154,8 @@ function loadProject(root) {
   return {
     module: names[0],
     autosync: manifest.autosync ?? false,
-    providers: manifest.provider ?? [],
+    providers: manifest.provider ? [...manifest.provider.keys()] : [],
+    providerModels: Object.fromEntries(manifest.provider ?? []),
     manifestHash: sha256(manifestSource),
     sync: mod.sync,
     allowedModes: SYNC_MODES[mod.sync],

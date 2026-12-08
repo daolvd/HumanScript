@@ -15,6 +15,7 @@ const { PROVIDERS } = require('./providers');
 const { isJvmProject } = require('./langs/jvm-project');
 const { langFor } = require('./langs');
 const { syncForward } = require('./sync-settings');
+const { previewPlan } = require('./sync');
 
 const RUN_USAGE = `Usage: hs run [file] [--provider NAME] [--no-sync] [--dir PATH] [-- program args...]
   hs run                  with autosync: true, sync if needed before running the manifest main
@@ -23,6 +24,7 @@ const RUN_USAGE = `Usage: hs run [file] [--provider NAME] [--no-sync] [--dir PAT
   --no-verify             skip the second agent check that each translation matches its description
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline
   --no-sync               run the current native code without checking HumanScript changes
+  --require-current       stop if the native source and HumanScript need sync before running
 Changes are checked first and cost nothing. With no HumanScript changes, the program runs directly.
 Languages: Java, JavaScript, TypeScript, Python, Rust, GDScript, C#, Swift (set by 'language' in human.manage).
 Swift apps with an SDK or framework are type-checked. Use Xcode to build and launch them.
@@ -52,6 +54,8 @@ function parseRunArgs(argv) {
       opts.noVerify = true;
     } else if (a === '--no-sync') {
       opts.noSync = true;
+    } else if (a === '--require-current') {
+      opts.requireCurrent = true;
     } else if (a.startsWith('-')) {
       throw new Diag(64, `unknown option ${a}`);
     } else if (opts.file === null) {
@@ -60,6 +64,7 @@ function parseRunArgs(argv) {
       throw new Diag(64, `unexpected argument ${a}`);
     }
   }
+  if (opts.noSync && opts.requireCurrent) throw new Diag(64, 'use either --no-sync or --require-current');
   return opts;
 }
 
@@ -104,6 +109,13 @@ function runCommand(argv, out, err, root = process.cwd()) {
     throw new Diag(2, `native counterpart ${target.rel} does not exist`);
   }
   if (auto) syncForward(base, cfg, opts, out, validateOnly ? 'validating' : 'running');
+  if (opts.requireCurrent) {
+    const pending = previewPlan(base, cfg, 'a2b', {}).ops.filter((op) => op.action !== 'accept');
+    if (pending.length) {
+      const details = pending.map((op) => `${op.key} (${op.reason || op.action})`).join('\n  ');
+      throw new Diag(3, `Sync HumanScript before running. Nothing was run.\n  ${details}`);
+    }
+  }
   if (native && !exists(native)) throw new Diag(2, `native counterpart ${target.rel} does not exist; check hs sync for unmapped changes`);
   if (!cfg.autosync && !opts.noSync) out.write('autosync is off in human.manage; use hs sync to synchronize manually\n');
 

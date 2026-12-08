@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { Diag, exists, PLACEHOLDER_RE, writeAtomic } = require('./util');
 const { loadProject, safeProjectPath } = require('./project');
-const { readAutoProviders } = require('./sync-settings');
+const { readAutoProviders, needsProjectBuild } = require('./sync-settings');
 const sync = require('./sync');
 
 function dirArg(args, name) {
@@ -34,7 +34,7 @@ function statusCommand(args, out) {
   out.write(`  members: ${H.members.size} in human/, ${N.members.size} in ${cfg.src}/\n`);
   out.write(`  unreviewed (CHƯA XÁC NHẬN / UNREVIEWED): ${unreviewed.length}${unreviewed.length ? ` (${unreviewed.slice(0, 8).join(', ')}${unreviewed.length > 8 ? ', ...' : ''})` : ''}\n`);
   const by = (a) => plan.ops.filter((o) => o.action === a);
-  const [conflicts, renders, blocked, accepts, deletes] = ['conflict', 'render', 'blocked', 'accept', 'delete'].map(by);
+  const [conflicts, renders, blocked] = ['conflict', 'render', 'blocked'].map(by);
   if (plan.ops.length === 0) {
     out.write(`  in sync: human and native match the accepted baseline\nnext: edit ${cfg.human}/ or ${cfg.src}/, then hs run${buildFlag}\n`);
     return 0;
@@ -43,10 +43,10 @@ function statusCommand(args, out) {
   const next = [];
   if (conflicts.length) next.push(`resolve ${conflicts.length} conflict(s): hs sync both --prefer human (or native)`);
   if (blocked.length) next.push(`fix ${blocked.length} blocked change(s) (see the reasons above)`);
-  if (conflicts.length || blocked.length) {
-    // Applying is refused while conflicts or blocked changes remain.
-  } else if (renders.length || deletes.length) next.push(`hs sync ${cfg.defaultMode} --apply --plan ${plan.id} --provider claude${buildFlag}   (or /hs sync in Claude Code)`);
-  else if (accepts.length) next.push(`hs sync ${cfg.defaultMode} --apply --plan ${plan.id}   (no agent call needed)`);
+  if (!conflicts.length && !blocked.length) {
+    if (renders.length && !cfg.providers.length) next.push('set provider in human.manage');
+    next.push(`hs sync${needsProjectBuild(plan, cfg) ? ' --allow-project-build' : ''} to review and confirm`);
+  }
   out.write(`next: ${next.join('\n      ')}\n`);
   return 0;
 }

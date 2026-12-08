@@ -7,12 +7,15 @@ Adopted bodies describe inputs, decisions, results and effects in the project's 
 
 `hs sync get`, `hs sync set true|false` and `hs sync recommend` read or update the autosync setting or report the current sync plan. `hs autosync --true` sets the flag, records explicit local provider authorization, and checks the forward plan immediately. `hs autosync --false` clears the flag and revokes authorization. `hs run` applies the forward plan before running when autosync is enabled. It tries authorized providers in manifest order when a CLI fails to complete a request. Invalid translations and native failures stop the run. `hs run --no-sync` skips the forward plan for that invocation.
 
+`hs sync` without a direction selects `a2b` for `FORWARD` and `both` for `BIDIRECTIONAL`. In an interactive terminal it can apply the displayed plan after approval, with providers in manifest order. An explicit direction or `--preview` previews by default. Automation can use `--apply --plan PLAN_ID` explicitly. Offline Maven and Gradle project builds also require `--allow-project-build`.
+
+`hs run --require-current` stops before launch when the forward changes are still pending. `AUT001` (exit 6) identifies a run that needs provider approval. IntelliJ can obtain approval for the displayed forward plan, apply it and resume Run after success.
+
 Proposed commands (not shipped):
 ```
 hs adopt --preview [--module backend]
 hs check [--json]
 hs compile --preview [--symbol ID] [--offline]
-hs sync --preview [--module backend]
 hs apply PLAN_ID
 hs build [--module backend] [--offline]
 hs test [--symbol ID]

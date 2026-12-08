@@ -6,6 +6,14 @@ The [tested plugin ZIP](dist/humanscript-intellij-0.1.0.zip) ran in an isolated 
 
 The Project tree displays the `human/` folder next to `human.manage` with a pink icon and label.
 
+## Run and sync from the editor
+
+Open a trusted HumanScript project and save `human/main.hs`. Click the Run triangle beside `main` or choose **Current File** in the toolbar and click **Run**. The HumanScript configuration invokes `hs run` for that file. A Rust project runs its Cargo binary. Maven and Gradle application launches use their native configuration.
+
+New projects have `autosync: true` and `provider: [codex, claude, agy]` in `human.manage`. If a saved edit needs translation and the checkout has no local agent grant, IntelliJ displays the affected members and provider order. Click **Sync & Run** to approve the displayed plan. The native run starts after the translation comparison and native validation pass. Cancel closes the plan. To authorize future autosyncs for this checkout, run `hs autosync --true` once.
+
+The **Sync HumanScript** toolbar button opens a separate review using the sync direction in `human.manage`. In a bidirectional project this can also show native edits that should be synced back.
+
 ## Sync and build
 
 Use JDK 21, Gradle 9, Node.js and IntelliJ IDEA 2025.3.2. Build against the full IntelliJ distribution for its Java and JetBrains LSP APIs. The packaged plugin loads its actions in free mode with Java enabled. IntelliJ's Ultimate and LSP modules enable the optional language service. Start at the kit root and use the CLI from this checkout so the plugin gets the matching LSP and source-map commands.

@@ -10,6 +10,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { Readable } = require('node:stream');
+const { main } = require('../src/cli');
 
 const CLI_DIR = path.resolve(__dirname, '..');
 const BIN = path.join(CLI_DIR, 'bin', 'hs.js');
@@ -109,7 +111,7 @@ test('save sync obeys autosync, accepts metadata and recommends material changes
   assert.equal(read(proj, baseline), initial);
   const manual = sync(proj, ['recommend']);
   assert.match(manual.out, /accept +b2a +GoogleService\.connect\/0/);
-  assert.match(manual.out, /hs sync both --apply --plan [0-9a-f]{16}\n/);
+  assert.match(manual.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
   assert.equal(read(proj, baseline), initial);
   const applied = sync(proj, ['both', '--apply', '--plan', planId(manual.out)]);
   assert.equal(applied.code, 0, applied.err);
@@ -131,22 +133,128 @@ test('save sync obeys autosync, accepts metadata and recommends material changes
   assert.equal(read(proj, baseline), accepted);
 });
 
-test('recommend uses the highest-priority provider and refuses invalid provider lists', (t) => {
+test('recommend preserves manifest provider order and refuses invalid provider lists', (t) => {
   const proj = setup(t);
-  const manifest = read(proj, 'human.manage');
+  const manifest = read(proj, 'human.manage').replace(/^provider:.*\n/m, '');
   write(proj, 'src/GoogleService.java', read(proj, 'src/GoogleService.java').replace('"https://google.com"', '"https://example.com"'));
 
-  write(proj, 'human.manage', `provider: [codex, claude, agy]\n${manifest}`);
+  write(proj, 'human.manage', `provider: codex --mode test-model, claude, agy --model test/agy\n${manifest}`);
   const recommended = sync(proj, ['recommend']);
   assert.equal(recommended.code, 0, recommended.err);
-  assert.match(recommended.out, /--provider codex\n/);
+  assert.match(recommended.out, /Provider order: codex \(test-model\), claude, agy \(test\/agy\)/);
+  assert.match(recommended.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
 
-  for (const invalid of ['[]', '[codex, codex]', '[codex, unknown]']) {
+  for (const invalid of ['[]', '[codex, codex --model test-model]', '[codex, unknown]']) {
     write(proj, 'human.manage', `provider: ${invalid}\n${manifest}`);
     const rejected = sync(proj, ['recommend']);
     assert.equal(rejected.code, 2);
     assert.match(rejected.err, /provider must be an agent name or a list of distinct names/);
   }
+  for (const invalid of ['codex --model', 'codex --model $(test)', 'agy --tools none']) {
+    write(proj, 'human.manage', `provider: ${invalid}\n${manifest}`);
+    assert.match(sync(proj, ['recommend']).err, /expected (codex|agy) \[--model MODEL_ID\]/);
+  }
+  for (const invalid of ['codex --yolo, claude', 'agy --model test-model --yolo']) {
+    write(proj, 'human.manage', `provider: ${invalid}\n${manifest}`);
+    const unrestricted = sync(proj, ['recommend']);
+    assert.equal(unrestricted.code, 5, unrestricted.err);
+    assert.match(unrestricted.err, /--yolo is blocked/);
+  }
+});
+
+test('manual sync applies with the manifest providers in order and stops on a rejected translation', (t) => {
+  const proj = setup(t);
+  const bin = tmp(t);
+  const log = path.join(bin, 'provider.log');
+  fs.writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--model') || process.argv[process.argv.indexOf('--tools') + 1] !== '') process.exit(64);
+require('node:fs').appendFileSync(process.env.HS_TEST_LOG, 'claude\\n');
+process.exit(7);
+`, { mode: 0o700 });
+  fs.writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
+const fs = require('node:fs');
+const prompt = fs.readFileSync(0, 'utf8');
+const checking = prompt.startsWith('Check a translation');
+if (process.argv[process.argv.indexOf('--model') + 1] !== 'test-model'
+    || process.argv[process.argv.indexOf('--sandbox') + 1] !== 'read-only') process.exit(7);
+fs.appendFileSync(process.env.HS_TEST_LOG, (checking ? 'verify' : 'render') + '\\n');
+const candidate = checking
+  ? { match: !prompt.includes('wrong.example'), issues: ['wrong address'] }
+  : { member: ${JSON.stringify(CONNECT_JAVA)}, notes: [] };
+fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify(candidate));
+`, { mode: 0o700 });
+  const env = { PATH: bin + path.delimiter + process.env.PATH, HS_TEST_LOG: log, HS_CLAUDE_MODEL: '' };
+  const manifest = read(proj, 'human.manage').replace(/^provider:.*\n/m, '');
+  write(proj, 'human.manage', `provider: [claude, codex --mode test-model]\n${manifest}`);
+  const human = 'human/GoogleService.hs';
+  const baseline = '.human/baseline.json';
+  const native = 'src/GoogleService.java';
+  const edited = reviewed(read(proj, human)).replace(PLACEHOLDER_RE, '        Fetch the google.com homepage.');
+  write(proj, human, edited);
+  const preview = sync(proj, [], env);
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, /Provider order: claude, codex \(test-model\)/);
+  assert.match(preview.out, /hs sync --apply --plan [0-9a-f]{16}\n/);
+  assert.equal(fs.existsSync(log), false);
+  const json = sync(proj, ['--preview', '--json'], env);
+  assert.equal(json.code, 0, json.err);
+  assert.deepEqual(JSON.parse(json.out).providerOrder, ['claude', 'codex (test-model)']);
+  assert.equal(JSON.parse(json.out).id, planId(preview.out));
+  assert.equal(fs.existsSync(log), false);
+  const apply = sync(proj, ['--apply', '--plan', planId(preview.out)], env);
+  assert.equal(apply.code, 0, apply.err);
+  assert.match(apply.out, /Trying codex[\s\S]*Provider: codex/);
+  assert.equal(fs.readFileSync(log, 'utf8'), 'claude\nrender\nverify\n');
+  assert.match(read(proj, native), /google\.com/);
+
+  write(proj, 'human.manage', `provider: [codex --model test-model, claude]\n${manifest}`);
+  write(proj, human, edited.replace('google.com', 'wrong.example'));
+  const review = sync(proj, ['--preview'], env);
+  const before = read(proj, baseline);
+  const rejected = sync(proj, ['--apply', '--plan', planId(review.out)], env);
+  assert.equal(rejected.code, 2, rejected.err);
+  assert.match(rejected.err, /GEN002[\s\S]*wrong address/);
+  assert.equal(fs.readFileSync(log, 'utf8'), 'claude\nrender\nverify\nrender\nverify\n');
+  assert.equal(read(proj, baseline), before);
+});
+
+test('bare terminal sync confirms the displayed plan and refuses a changed manifest', async (t) => {
+  const proj = setup(t);
+  const native = 'src/GoogleService.java';
+  const manifest = read(proj, 'human.manage');
+  const baseline = '.human/baseline.json';
+  const before = read(proj, baseline);
+  write(proj, native, read(proj, native).replace('String connect() {', 'String connect() {\n        // Explain the request.'));
+  const terminal = async (answer, flags = [], onPrompt = () => {}) => {
+    let output = '';
+    let errors = '';
+    const input = Object.assign(Readable.from([answer]), { isTTY: true });
+    const code = await main(['sync', '--dir', proj, ...flags], {
+      input,
+      out: { isTTY: true, write(text) {
+        output += text;
+        if (text.startsWith('Apply this plan?')) onPrompt();
+      } },
+      err: { write(text) { errors += text; } },
+    });
+    return { code, output, errors };
+  };
+
+  const preview = await terminal('y\n', ['--preview']);
+  assert.equal(preview.code, 0, preview.errors);
+  assert.doesNotMatch(preview.output, /Apply this plan\?/);
+  const cancelled = await terminal('\n');
+  assert.equal(cancelled.code, 1, cancelled.errors);
+  assert.match(cancelled.output, /Cancelled/);
+  const stale = await terminal('yes\n', [], () => write(proj, 'human.manage',
+    manifest.replace(/^provider:.*$/m, 'provider: codex --model new-model')));
+  assert.equal(stale.code, 3, stale.errors);
+  assert.match(stale.errors, /human.manage changed since preview/);
+  assert.equal(read(proj, baseline), before);
+  const applied = await terminal('y\n');
+  assert.equal(applied.code, 0, applied.errors);
+  assert.match(applied.output, /Applied 1 operation/);
+  assert.notEqual(read(proj, baseline), before);
 });
 
 test('an unrecognized framework still supports native adoption and bidirectional sync', (t) => {
@@ -320,6 +428,7 @@ test('adding then deleting a human method, deletion needs --allow-delete', (t) =
 
 test('unknown direction, provider and missing agent are refused', (t) => {
   const proj = setup(t);
+  write(proj, 'human.manage', read(proj, 'human.manage').replace(/^provider:.*\n/m, ''));
   assert.equal(sync(proj, ['sideways']).code, 64);
   assert.equal(cli(['sync', 'a2b', '--provider', 'nope', '--dir', proj]).code, 64);
   write(proj, 'human/GoogleService.hs', reviewed(read(proj, 'human/GoogleService.hs')).replace(PLACEHOLDER_RE, '-> http.get("https://google.com")'));
