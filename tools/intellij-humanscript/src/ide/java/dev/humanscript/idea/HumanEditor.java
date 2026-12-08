@@ -8,9 +8,14 @@ import com.intellij.codeInsight.AutoPopupController;
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate;
 import com.intellij.codeInsight.lookup.AutoCompletionPolicy;
 import com.intellij.codeInsight.completion.CompletionContributor;
+import com.intellij.codeInsight.completion.CompletionUtil;
+import com.intellij.codeInsight.completion.InsertionContext;
+import com.intellij.codeInsight.completion.OffsetMap;
 import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.completion.CompletionResultSet;
 import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.codeInsight.lookup.Lookup;
+import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.template.TemplateManager;
@@ -30,11 +35,17 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.editor.event.DocumentEvent;
+import com.intellij.openapi.editor.event.DocumentListener;
+import com.intellij.openapi.editor.event.EditorFactoryEvent;
+import com.intellij.openapi.editor.event.EditorFactoryListener;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.markup.TextAttributes;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -49,6 +60,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.event.InputMethodEvent;
+import java.awt.event.InputMethodListener;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.Icon;
@@ -195,11 +208,15 @@ public final class HumanEditor {
             if (file.getFileType() == HumanFileType.INSTANCE
                 && (character == '.' || Character.isJavaIdentifierPart(character)
                     || (character == ' ' && isTypeContext(editor.getDocument(), editor.getCaretModel().getOffset())))) {
-                AutoPopupController.getInstance(project).scheduleAutoPopup(editor,
-                    position -> position.getFileType() == HumanFileType.INSTANCE);
+                schedule(project, editor);
                 return Result.STOP;
             }
             return Result.CONTINUE;
+        }
+
+        private static void schedule(Project project, Editor editor) {
+            AutoPopupController.getInstance(project).scheduleAutoPopup(editor,
+                position -> position.getFileType() == HumanFileType.INSTANCE);
         }
 
         private static boolean isTypeContext(Document document, int offset) {
@@ -244,6 +261,118 @@ public final class HumanEditor {
                 });
             });
             return Result.CONTINUE;
+        }
+    }
+
+    public static final class InputMethodCompletion implements EditorFactoryListener {
+        private static final Key<Composition> LISTENER = Key.create("humanscript.completion.inputMethod");
+
+        private record Selection(PsiFile file, LookupElement item, int start, int end, CharSequence text) {}
+
+        private record CommittedLookup(Selection selection, long committedAt) {}
+
+        private static final class Composition implements InputMethodListener, DocumentListener {
+            private final Editor editor;
+            private boolean composing;
+            private Selection selection;
+            private CommittedLookup committed;
+
+            Composition(Editor editor) {
+                this.editor = editor;
+            }
+
+            @Override public void beforeDocumentChange(@NotNull DocumentEvent event) {
+                if (!composing || selection != null || !editor.getContentComponent().isFocusOwner()) return;
+                var lookup = LookupManager.getActiveLookup(editor);
+                if (lookup != null && lookup.isCompletion() && lookup.getCurrentItem() != null
+                    && lookup.getPsiFile() != null) {
+                    // The replacement of composed text can close the lookup before the IME event reaches us.
+                    selection = new Selection(lookup.getPsiFile(), lookup.getCurrentItem(), lookup.getLookupStart(),
+                        editor.getCaretModel().getOffset(), editor.getDocument().getImmutableCharSequence());
+                }
+            }
+
+            @Override public void inputMethodTextChanged(InputMethodEvent input) {
+                var text = input.getText();
+                int inserted = text == null ? 0 : text.getEndIndex() - text.getBeginIndex();
+                composing = input.getCommittedCharacterCount() < inserted;
+                committed = !composing && inserted > 0 && selection != null
+                    ? new CommittedLookup(selection, System.nanoTime()) : null;
+                selection = null;
+                if (text != null) {
+                    // IntelliJ writes composed text directly, bypassing its typed handlers.
+                    ApplicationManager.getApplication().invokeLater(() -> completeInputMethodText(editor));
+                }
+            }
+
+            @Override public void caretPositionChanged(InputMethodEvent input) {}
+        }
+
+        @Override public void editorCreated(@NotNull EditorFactoryEvent event) {
+            Editor editor = event.getEditor();
+            if (editor.isViewer() || editor.getProject() == null) return;
+            VirtualFile file = FileDocumentManager.getInstance().getFile(editor.getDocument());
+            if (file == null || file.getFileType() != HumanFileType.INSTANCE) return;
+            Composition listener = new Composition(editor);
+            editor.putUserData(LISTENER, listener);
+            editor.getContentComponent().addInputMethodListener(listener);
+            editor.getDocument().addDocumentListener(listener);
+        }
+
+        @Override public void editorReleased(@NotNull EditorFactoryEvent event) {
+            Editor editor = event.getEditor();
+            Composition listener = editor.getUserData(LISTENER);
+            if (listener != null) {
+                editor.getContentComponent().removeInputMethodListener(listener);
+                editor.getDocument().removeDocumentListener(listener);
+                editor.putUserData(LISTENER, null);
+            }
+        }
+
+        private static void completeInputMethodText(Editor editor) {
+            Project project = editor.getProject();
+            if (project == null || project.isDisposed() || editor.isDisposed()
+                || !editor.getContentComponent().isFocusOwner() || editor.getCaretModel().getCaretCount() != 1
+                || LookupManager.getActiveLookup(editor) != null) return;
+            Document document = editor.getDocument();
+            int offset = editor.getCaretModel().getOffset();
+            if (offset == 0) return;
+            char previous = document.getCharsSequence().charAt(offset - 1);
+            if (Character.isJavaIdentifierPart(previous) || previous == '.'
+                || (previous == ' ' && AutoPopup.isTypeContext(document, offset))) {
+                AutoPopup.schedule(project, editor);
+            }
+        }
+
+        private static boolean acceptCommittedLookup(Editor editor, Caret caret, Project project) {
+            Composition composition = editor.getUserData(LISTENER);
+            if (composition == null || composition.committed == null) return false;
+            CommittedLookup committed = composition.committed;
+            composition.committed = null;
+            Selection selection = committed.selection();
+            Document document = editor.getDocument();
+            if (System.nanoTime() - committed.committedAt() > 1_000_000_000L
+                || !selection.file().isValid() || selection.start() > selection.end()
+                || caret.getOffset() != selection.end()
+                || CharSequence.compare(document.getCharsSequence(), selection.text()) != 0) return false;
+            int end = selection.end();
+            CharSequence text = document.getCharsSequence();
+            while (end < text.length() && Character.isJavaIdentifierPart(text.charAt(end))) end++;
+            int replacementEnd = end;
+            var lookup = LookupManager.getActiveLookup(editor);
+            if (lookup != null) lookup.hideLookup(false);
+            WriteCommandAction.runWriteCommandAction(project, "Complete HumanScript", null, () -> {
+                document.deleteString(selection.start(), replacementEnd);
+                OffsetMap offsets = new OffsetMap(document);
+                try {
+                    var context = new InsertionContext(offsets, Lookup.REPLACE_SELECT_CHAR,
+                        new LookupElement[]{selection.item()}, selection.file(), editor, false);
+                    CompletionUtil.emulateInsertion(selection.item(), selection.start(), context);
+                } finally {
+                    offsets.dispose();
+                }
+            }, selection.file());
+            return true;
         }
     }
 
@@ -367,6 +496,7 @@ public final class HumanEditor {
                 && TemplateManager.getInstance(project).getActiveTemplate(editor) == null
                 && editor.getCaretModel().getCaretCount() == 1
                 && !editor.isViewer() && !current.hasSelection() && editor.getDocument().isWritable()) {
+                if (InputMethodCompletion.acceptCommittedLookup(editor, current, project)) return;
                 Document document = editor.getDocument();
                 CharSequence text = document.getCharsSequence();
                 int offset = current.getOffset();

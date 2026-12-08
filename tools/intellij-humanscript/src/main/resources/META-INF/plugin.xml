@@ -17,6 +17,7 @@
         <externalAnnotator language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Annotator"/>
         <completion.contributor language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Completion"/>
         <typedHandler implementation="dev.humanscript.idea.HumanEditor$AutoPopup"/>
+        <editorFactoryListener implementation="dev.humanscript.idea.HumanEditor$InputMethodCompletion"/>
         <editorActionHandler action="EditorTab" implementationClass="dev.humanscript.idea.HumanEditor$KeywordTab" order="last"/>
         <lang.braceMatcher language="HumanScript" implementationClass="dev.humanscript.idea.HumanFormatting$Braces"/>
         <enterHandlerDelegate implementation="dev.humanscript.idea.HumanFormatting$Enter"/>
