@@ -10,3 +10,10 @@ node_modules/
 
 # Local Claude Code config (skill symlinks are machine-specific)
 .claude/
+.codegraph/
+**/.human/run/
+**/.human/journal/
+__pycache__/
+
+# Local experiments and IDE playgrounds
+/playground/

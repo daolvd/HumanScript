@@ -3,6 +3,6 @@ import HttpService;
 class GoogleService {
     HttpService http;
     String connect() {
-        -> http.get("https://google.com")
+        return http.get("https://google.com")
     }
 }

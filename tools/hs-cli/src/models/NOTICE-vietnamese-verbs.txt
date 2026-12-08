@@ -1,0 +1,7 @@
+vietnamese-verbs.json is distributed under CC BY-SA 4.0.
+Training source: UD Vietnamese VTB v2.17
+  https://github.com/UniversalDependencies/UD_Vietnamese-VTB/tree/r2.17
+Corpus contributors: Lương Nguyễn Thị, Linh Hà Mỹ, Phương Lê Hồng, Huyền Nguyễn Thị Minh
+License: https://creativecommons.org/licenses/by-sa/4.0/
+This asset contains averaged perceptron weights learned from POS annotations
+and additional editor examples. It does not include the corpus sentences.

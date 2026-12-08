@@ -1,11 +1,17 @@
 {
   "name": "humanscript-kit-tools",
   "displayName": "HumanScript Kit Tools",
-  "description": "HumanScript syntax highlighting and kit commands. Pre-LSP scaffold: no diagnostics, completion, debugging or four-view UI yet.",
+  "description": "HumanScript language support, project commands, and native debugging with mapped Steps.",
   "version": "0.1.0",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
+  "icon": "media/humanscript.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/daolvd/HumanScript.git",
+    "directory": "tools/vscode-humanscript"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -22,7 +28,14 @@
           "HumanScript",
           "humanscript"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./media/humanscript.png",
+          "dark": "./media/humanscript.png"
+        },
+        "filenamePatterns": [
+          "**/human/**/*.hs"
+        ]
       }
     ],
     "grammars": [
@@ -30,6 +43,34 @@
         "language": "humanscript",
         "scopeName": "source.humanscript",
         "path": "./syntaxes/humanscript.tmLanguage.json"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "humanscript",
+        "scopes": {
+          "class": [
+            "entity.name.type.class.java"
+          ],
+          "method": [
+            "entity.name.function.java"
+          ],
+          "parameter": [
+            "variable.parameter.java"
+          ],
+          "property": [
+            "variable.other.object.property.java"
+          ],
+          "variable": [
+            "variable.other.local.java"
+          ],
+          "humanProse": [
+            "markup.quote.humanscript"
+          ],
+          "humanProseVerb": [
+            "markup.quote.humanscript"
+          ]
+        }
       }
     ],
     "commands": [
@@ -40,6 +81,31 @@
       {
         "command": "humanscript.buildFixture",
         "title": "HumanScript: Build and Run Golden Fixture"
+      },
+      {
+        "command": "humanscript.goToCounterpart",
+        "title": "HumanScript: Go to Counterpart (native <-> human)"
+      },
+      {
+        "command": "humanscript.sync.get",
+        "title": "HumanScript: Get Auto Sync"
+      },
+      {
+        "command": "humanscript.sync.set",
+        "title": "HumanScript: Set Auto Sync"
+      },
+      {
+        "command": "humanscript.sync.recommend",
+        "title": "HumanScript: Recommend Sync"
+      },
+      {
+        "command": "humanscript.debug",
+        "title": "HumanScript: Debug Project"
+      },
+      {
+        "command": "humanscript.showSteps",
+        "title": "HumanScript: Show Steps",
+        "icon": "$(list-tree)"
       }
     ],
     "configuration": {
@@ -59,8 +125,206 @@
           "type": "string",
           "default": "java",
           "description": "java executable used to run the golden fixture."
+        },
+        "humanscript.server.command": {
+          "type": "string",
+          "default": "hs",
+          "description": "Command that starts the HumanScript language server (runs `<command> lsp`). Use an absolute path if `hs` is not on the VS Code PATH."
+        },
+        "humanscript.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "lsp"
+          ],
+          "description": "Arguments that start the language server over stdio."
+        },
+        "humanscript.debug.lldbPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to lldb-dap; otherwise look in Xcode or PATH."
+        },
+        "humanscript.debug.jsDebugServer": {
+          "type": "string",
+          "default": "",
+          "description": "Path to standalone js-debug src/dapDebugServer.js for JavaScript and TypeScript."
         }
       }
-    }
-  }
+    },
+    "keybindings": [
+      {
+        "command": "humanscript.goToCounterpart",
+        "key": "alt+f12",
+        "mac": "alt+f12",
+        "when": "editorTextFocus && (editorLangId == humanscript || resourceExtname == .java)"
+      }
+    ],
+    "configurationDefaults": {
+      "[humanscript]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "editor.semanticTokenColorCustomizations": {
+        "[Dark Modern][Dark+]": {
+          "rules": {
+            "method.declaration:humanscript": "#e8bf6a",
+            "parameter:humanscript": "#83b6e7",
+            "variable:humanscript": "#a9cf8e",
+            "humanProse:humanscript": "#a7e4d2",
+            "humanProseVerb:humanscript": {
+              "foreground": "#a7e4d2",
+              "bold": true
+            }
+          }
+        },
+        "[Light Modern][Light+]": {
+          "rules": {
+            "method.declaration:humanscript": "#765308",
+            "parameter:humanscript": "#265b90",
+            "variable:humanscript": "#356b28",
+            "humanProse:humanscript": "#176151",
+            "humanProseVerb:humanscript": {
+              "foreground": "#176151",
+              "bold": true
+            }
+          }
+        },
+        "rules": {
+          "humanProseVerb:humanscript": {
+            "bold": true
+          }
+        }
+      }
+    },
+    "breakpoints": [
+      {
+        "language": "humanscript"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "humanscript",
+        "label": "HumanScript",
+        "languages": [
+          "humanscript"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "projectRoot": {
+                "type": "string",
+                "description": "Directory containing human.manage. Defaults to the current workspace folder."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments passed to the native program."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause at launch when the native adapter supports it."
+              },
+              "allowProjectBuild": {
+                "type": "boolean",
+                "description": "Allow an offline build of a reviewed Cargo project."
+              },
+              "rustBin": {
+                "type": "string",
+                "description": "Cargo binary target name for a custom entry point."
+              },
+              "python": {
+                "type": "string",
+                "description": "Python interpreter for debugpy and the program."
+              },
+              "jsDebugServer": {
+                "type": "string",
+                "description": "Path to standalone js-debug src/dapDebugServer.js."
+              },
+              "adapter": {
+                "type": "object",
+                "properties": {
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "description": "Connect to a running native DAP server on localhost."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "Native DAP executable that uses stdio."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Native DAP executable arguments."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "configurationSnippets": [
+          {
+            "label": "HumanScript: Launch",
+            "body": {
+              "type": "humanscript",
+              "name": "Debug HumanScript",
+              "request": "launch",
+              "projectRoot": "^\"${workspaceFolder}\""
+            }
+          }
+        ],
+        "initialConfigurations": [
+          {
+            "type": "humanscript",
+            "name": "Debug HumanScript",
+            "request": "launch"
+          }
+        ]
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "humanscript.showSteps",
+          "when": "view == humanscript.steps",
+          "group": "navigation"
+        }
+      ]
+    },
+    "views": {
+      "debug": [
+        {
+          "id": "humanscript.steps",
+          "name": "Human",
+          "when": "inDebugMode"
+        }
+      ]
+    },
+    "semanticTokenTypes": [
+      {
+        "id": "humanProse",
+        "description": "HumanScript prose"
+      },
+      {
+        "id": "humanProseVerb",
+        "superType": "humanProse",
+        "description": "Verb in HumanScript prose"
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "activationEvents": [
+    "onLanguage:humanscript",
+    "workspaceContains:**/human.manage",
+    "workspaceContains:**/human/**/*.hs",
+    "onDebugAdapterProtocolTracker:humanscript"
+  ]
 }

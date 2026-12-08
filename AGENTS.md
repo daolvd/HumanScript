@@ -2,7 +2,7 @@
 Read `spec/00-decisions.md` first. Implement one ticket from `implementation/TICKETS.md` at a time. Treat specs as normative; if they conflict, surface a decision instead of inventing behavior. The v0.2 archival draft is superseded by this kit.
 
 - Keep human/ and native src/ independent but linked by stable IDs. Never treat generated prose as proof of intent.
-- Class purpose above declaration; explicit return type including void, except main/constructor; -> returns; inferred parameter types allowed only if uniquely resolved; properties optional.
+- Class purpose above declaration; explicit return type including void, except main/constructor; `return` returns and `-> { ... }` is the fallback after a braced `if`; inferred parameter types allowed only if uniquely resolved; properties optional.
 - Read human.manage, human.rules, human.lock and local symbol/contract index before changes. Reuse existing symbols first.
 - Parse structured code deterministically; AI handles prose. Material ambiguity is a source diagnostic. Do not repair intent automatically.
 - Produce Steps, typed IR, native patch, origin report, source map and test evidence. New helper functions require visible notification and origin IDs.

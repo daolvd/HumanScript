@@ -9,3 +9,11 @@ Implement standard initialize, textDocument/didOpen/change/save/close, completio
 
 ## Scale
 Index entire project deterministically; AI sees small context packet per function. Benchmark 5k/50k synthetic symbols; measure index time, peak RSS, completion latency, model input tokens, dirty function invalidations. No quality claim until benchmark. For reflective frameworks, use profile + native analysis and conservatively report uncertain edges.
+
+## Editing mixed HumanScript and Java
+
+Java-shaped statements in managed HumanScript files use Java semantic roles for types, methods, fields, parameters and local variables. Completion suggests scoped symbols and can insert an import when the selected project type has a unique identity. The editor uses the managed project index and unsaved buffer. Installed Java library types outside that index need a separate Java integration or a reviewed library alias.
+
+Prose uses a single foreground style. A local Vietnamese part-of-speech model adds emphasis to likely verbs in context, including verbs written as multiple syllables. The model is trained on UD Vietnamese VTB and editor examples. It has no effect on parsing, diagnostics, translation, or sync.
+
+Format Document adjusts indentation around braces and multiline delimiters, preserves relative indentation inside consecutive prose, and leaves literal and comment interiors intact. IntelliJ and VS Code support indentation on Enter in block headers.

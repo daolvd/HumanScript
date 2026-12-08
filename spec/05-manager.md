@@ -1,6 +1,8 @@
 # 05 — Human Manager and package integration
 `human.manage` is YAML; `lib: {SpringBoot: {}}` or indented `SpringBoot:` declares an external alias, not an HS keyword. See example `examples/multi-module/human.manage`. Allow empty/null alias declaration normalized to {}. Fields: project, modules, policies; module language/version/build/human/src/main/sync/lib/config/deploy/resources/build commands/contracts; module paths must be relative and confined to workspace. No executable YAML tags. Schema `contracts/manager.schema.json` after YAML parse. Unknown keys fail MVP validation unless explicit extensions namespace.
 
+`autosync` is a top-level boolean and defaults to `false` when omitted. `hs init` writes `autosync: true` and `provider: [codex, claude, agy]` to new manifests. `provider` accepts one entry or an inline YAML sequence. Names must be distinct and come from `codex`, `claude`, and `agy`. Priority follows sequence order. Each entry can append `--model MODEL_ID` or its alias `--mode MODEL_ID`. A pin applies to both translation and comparison. With no pin, use the provider's configured default. Authorization is local to the checkout for automatic sync or bound to a reviewed plan for one apply.
+
 ## Library resolution
 1. Scan native manifests and resolved dependency graph; match aliases using verified coordinates and framework metadata.
 2. Empty `lib` can recommend a compatible dependency; if identity/version ambiguous, report LIB001 and choices. Do not silently install.

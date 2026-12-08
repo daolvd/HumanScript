@@ -1,0 +1,44 @@
+<idea-plugin>
+    <id>dev.humanscript.idea</id>
+    <name>HumanScript Kit</name>
+    <vendor>HumanScript</vendor>
+    <description>HumanScript language service, sync settings, counterpart navigation, and an accepted Steps view.</description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.java</depends>
+    <depends optional="true" config-file="dev.humanscript.idea-withLsp.xml">com.intellij.modules.ultimate</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="HumanScript" language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType" fieldName="INSTANCE"/>
+        <fileTypeOverrider implementation="dev.humanscript.idea.HumanFileType$Association"/>
+        <projectViewNodeDecorator implementation="dev.humanscript.idea.HumanSourceFolder"/>
+        <lang.parserDefinition language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Parser"/>
+        <lang.syntaxHighlighterFactory language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Highlighter"/>
+        <externalAnnotator language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Annotator"/>
+        <completion.contributor language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Completion"/>
+        <typedHandler implementation="dev.humanscript.idea.HumanEditor$AutoPopup"/>
+        <lang.braceMatcher language="HumanScript" implementationClass="dev.humanscript.idea.HumanFormatting$Braces"/>
+        <enterHandlerDelegate implementation="dev.humanscript.idea.HumanFormatting$Enter"/>
+        <formattingService implementation="dev.humanscript.idea.HumanFormatting"/>
+        <notificationGroup id="HumanScript Formatting" displayType="BALLOON"/>
+        <configurationType implementation="dev.humanscript.idea.HumanRunConfiguration$Type"/>
+        <runConfigurationProducer implementation="dev.humanscript.idea.HumanRunConfiguration$Producer"/>
+        <runLineMarkerContributor language="HumanScript" implementationClass="dev.humanscript.idea.HumanRunConfiguration$Marker"/>
+        <xdebugger.breakpointType implementation="dev.humanscript.idea.HumanBreakpointType"/>
+        <debugger.javaBreakpointHandlerFactory implementation="dev.humanscript.idea.HumanBreakpointHandlerFactory"/>
+    </extensions>
+    <projectListeners>
+        <listener class="dev.humanscript.idea.HumanDebugPanel" topic="com.intellij.xdebugger.XDebuggerManagerListener"/>
+    </projectListeners>
+
+    <actions>
+        <action id="HumanScript.Sync" class="dev.humanscript.idea.HumanSyncAction" text="Sync HumanScript"
+                description="Preview and apply the project's HumanScript sync plan" icon="AllIcons.Actions.Refresh">
+            <add-to-group group-id="MainToolbarRight" anchor="before" relative-to-action="NewUiRunWidget"/>
+        </action>
+        <group id="HumanScript.Actions" class="dev.humanscript.idea.HumanActions" text="HumanScript" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </group>
+    </actions>
+</idea-plugin>

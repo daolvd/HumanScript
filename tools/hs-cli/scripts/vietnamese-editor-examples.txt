@@ -1,0 +1,39 @@
+[Tính] số dư trước [xuất] báo cáo.
+[Tính] lại tổng tiền sau khi [áp dụng] chiết khấu.
+[Tính] hiệu giữa hai mốc thời gian.
+Giá trị chưa [tính] được ở nhánh này.
+Đây là thuộc tính chỉ đọc của mục hiện tại.
+Tính năng mới có sẵn cho người dùng.
+Tính hợp lệ của dữ liệu được xác nhận ở bước sau.
+[Kiểm tra] kết nối rồi [ghi nhận] thời gian phản hồi.
+[Kiểm tra] tổng số bản ghi trong bộ nhớ.
+[Đọc] dữ liệu đầu vào và [chuẩn hóa] tên tài khoản.
+[Lưu] dữ liệu vào bộ nhớ tạm.
+[Đọc] nhật ký và [lọc] các sự kiện cũ.
+Nếu giá trị bị thiếu thì [báo] lỗi.
+[Báo] lỗi nếu khóa đã tồn tại.
+[Kiểm tra] giá trị [trả về] trước khi [ghi log] kết quả.
+[Trả về] dữ liệu đã [lọc].
+Khi hết thời gian chờ, [trả về] số dư cũ.
+[Trả về] lỗi khi tập tin bị thiếu.
+[Cập nhật] hồ sơ của người dùng đã đăng nhập.
+[Thông báo] cho người dùng khi yêu cầu đã [hoàn tất].
+[Gửi] thông báo cho người dùng đang hoạt động.
+Người dùng [chọn] thông báo trong danh sách.
+[Lấy] giá trị âm gần nhất rồi [đổi] dấu.
+Giá trị âm [biểu thị] giao dịch hoàn tiền.
+[Chuyển] mã số thành chuỗi và [hiển thị] nó trên bảng điều khiển.
+Nếu chưa có kết quả thì [thử lại].
+[Bỏ qua] mục trống và [tiếp tục] vòng lặp.
+[Đối chiếu] kết quả với bản ghi trước đó.
+[Tạo] bản sao dữ liệu trước khi [xóa] mục cũ.
+[Giảm] bộ đếm nếu tác vụ đã [hoàn thành].
+[Tăng] bộ đếm mỗi lần [nhận] yêu cầu mới.
+[Chọn] bản ghi có thời gian gần nhất.
+[Dùng] cấu hình mặc định nếu tập tin không tồn tại.
+[Gộp] các phần tử trùng nhau trong danh sách.
+[Chờ] cho đến khi cơ sở dữ liệu [phản hồi].
+[So sánh] nội dung và [đánh dấu] phần thay đổi.
+[Phân loại] kết quả dựa vào ngưỡng hiện tại.
+[Xác nhận] mã bảo mật trước khi [mở] phiên mới.
+[Hủy] thao tác nếu [phát hiện] xung đột.

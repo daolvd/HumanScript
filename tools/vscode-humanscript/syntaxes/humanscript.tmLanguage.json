@@ -3,15 +3,39 @@
   "name": "HumanScript",
   "scopeName": "source.humanscript",
   "patterns": [
-    { "include": "#comments" },
-    { "include": "#strings" },
-    { "include": "#numbers" },
-    { "include": "#keywords" },
-    { "include": "#types" },
-    { "include": "#constants" },
-    { "include": "#return" },
-    { "include": "#classDecl" },
-    { "include": "#calls" }
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#annotations"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#return"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#classDecl"
+    },
+    {
+      "include": "#calls"
+    }
   ],
   "repository": {
     "comments": {
@@ -45,23 +69,35 @@
     },
     "numbers": {
       "name": "constant.numeric.humanscript",
-      "match": "\\b\\d+(\\.\\d+)?[fFdDlL]?\\b"
+      "match": "\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?)[lLfFdD]?\\b"
     },
     "keywords": {
       "patterns": [
         {
           "name": "keyword.control.humanscript",
-          "match": "\\b(if|else|while|for|throws|intent)\\b"
+          "match": "\\b(if|else|while|do|for|switch|case|default|break|continue|return|throw|throws|try|catch|finally|yield|assert|goto|when)\\b"
         },
         {
           "name": "keyword.other.humanscript",
-          "match": "\\b(import|class|main|let|const|public|private|static)\\b"
+          "match": "\\b(abstract|class|interface|enum|record|extends|implements|impl|override|import|package|new|this|super|instanceof|public|private|protected|static|final|native|strictfp|synchronized|transient|volatile|const|var|sealed|permits|module|requires|exports|opens|uses|provides|with|to|open|transitive)\\b"
+        },
+        {
+          "name": "keyword.declaration.humanscript",
+          "match": "\\b(intent|let|func|function|main|purpose)\\b"
         }
       ]
     },
     "types": {
-      "name": "storage.type.humanscript",
-      "match": "\\b(int|long|float|double|boolean|String|void|Optional|List|Map)\\b"
+      "patterns": [
+        {
+          "name": "storage.type.primitive.humanscript",
+          "match": "\\b(boolean|byte|char|double|float|int|long|short|void)\\b"
+        },
+        {
+          "name": "storage.type.humanscript",
+          "match": "\\b(String|Object|Optional|List|Map|Set)\\b"
+        }
+      ]
     },
     "constants": {
       "name": "constant.language.humanscript",
@@ -74,13 +110,25 @@
     "classDecl": {
       "match": "\\b(class)\\s+([A-Za-z_]\\w*)",
       "captures": {
-        "1": { "name": "keyword.other.humanscript" },
-        "2": { "name": "entity.name.type.class.humanscript" }
+        "1": {
+          "name": "keyword.other.humanscript"
+        },
+        "2": {
+          "name": "entity.name.type.class.humanscript"
+        }
       }
     },
     "calls": {
       "name": "entity.name.function.humanscript",
       "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()"
+    },
+    "annotations": {
+      "name": "entity.name.function.annotation.humanscript",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "operators": {
+      "name": "keyword.operator.humanscript",
+      "match": "(\\+\\+|--|&&|\\|\\||==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|::|[+\\-*/%=<>!&|^~?:])"
     }
   }
 }

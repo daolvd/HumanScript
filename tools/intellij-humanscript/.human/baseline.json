@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "module": "app",
+  "H": {
+    "HumanActions.#children": {
+      "file": "human/dev/humanscript/idea/HumanActions.hs",
+      "hash": "8a14552cfe309d7e403971b415b6dda3fdc2c375ce5d0b675ea5eb8cdc886de3",
+      "logic": "8a14552cfe309d7e403971b415b6dda3fdc2c375ce5d0b675ea5eb8cdc886de3"
+    },
+    "HumanActions.getChildren/1": {
+      "file": "human/dev/humanscript/idea/HumanActions.hs",
+      "hash": "8609ba21a7d4530fc755f441c49b9b9906c746a1a3d97dff4b6d9248b02ebfa9",
+      "logic": "8609ba21a7d4530fc755f441c49b9b9906c746a1a3d97dff4b6d9248b02ebfa9"
+    },
+    "HumanActions.getActionUpdateThread/0": {
+      "file": "human/dev/humanscript/idea/HumanActions.hs",
+      "hash": "403f91a557f6253c91db7ca85838189b36dc32a09463ef0d0a903104e0ade969",
+      "logic": "403f91a557f6253c91db7ca85838189b36dc32a09463ef0d0a903104e0ade969"
+    },
+    "HumanActions.action/2": {
+      "file": "human/dev/humanscript/idea/HumanActions.hs",
+      "hash": "73c74b7b595fe7e2b02e11e3a5bd70c49ee9e0d75cee1486aa92f8f746db9804",
+      "logic": "73c74b7b595fe7e2b02e11e3a5bd70c49ee9e0d75cee1486aa92f8f746db9804"
+    },
+    "HumanLsp.fileOpened/3": {
+      "file": "human/dev/humanscript/idea/HumanLsp.hs",
+      "hash": "8a25b650b56595d1b5e574484ea736d5dd6ac573340c0f510fca1664992a651d",
+      "logic": "8a25b650b56595d1b5e574484ea736d5dd6ac573340c0f510fca1664992a651d"
+    },
+    "HumanWorkflow.syncArguments/1": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "1dd6190d36b82d2f9274ab68eb7b978557ea644844c4d511346b50d22646c261",
+      "logic": "1dd6190d36b82d2f9274ab68eb7b978557ea644844c4d511346b50d22646c261"
+    },
+    "HumanWorkflow.locationArguments/5": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "16add88e9cc2da769a2b9f1a0e2980bac0d16623690dd6e9828e0f39ac7073f6",
+      "logic": "16add88e9cc2da769a2b9f1a0e2980bac0d16623690dd6e9828e0f39ac7073f6"
+    },
+    "HumanWorkflow.counterpartLinks/1": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "d0707fb0f0fec9bdd6842971c8671c13fbe8d49885dd587e613fd36620079d45",
+      "logic": "d0707fb0f0fec9bdd6842971c8671c13fbe8d49885dd587e613fd36620079d45"
+    },
+    "HumanWorkflow.stepsForLine/1": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "3b1e6e2055d6e04281193b90860be0698ec9a946f6b0b0d6ca07a629c5b8d951",
+      "logic": "3b1e6e2055d6e04281193b90860be0698ec9a946f6b0b0d6ca07a629c5b8d951"
+    },
+    "HumanWorkflow.javaBreakpoint/1": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "3eb8b52ca9b69e4c3b5fc7bb68f4165bef8bb7c45b1a7eacece0f5dbc560c2a6",
+      "logic": "3eb8b52ca9b69e4c3b5fc7bb68f4165bef8bb7c45b1a7eacece0f5dbc560c2a6"
+    },
+    "IdeBridge.#WORKFLOW": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "72b1f10862902e37c0e6112d76fc41e377b87145d6c49f724c41cf84798689ef",
+      "logic": "72b1f10862902e37c0e6112d76fc41e377b87145d6c49f724c41cf84798689ef"
+    },
+    "IdeBridge.managedRoot/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "af930476c592834833dfd08034fe6788888f0cfc0fe64c79098023418508dc2c",
+      "logic": "af930476c592834833dfd08034fe6788888f0cfc0fe64c79098023418508dc2c"
+    },
+    "IdeBridge.isHumanFile/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "2532a2c22ced64fe8215825bf70a13bc63185d59fe19ab5c3ba6fd94e1455f4e",
+      "logic": "2532a2c22ced64fe8215825bf70a13bc63185d59fe19ab5c3ba6fd94e1455f4e"
+    },
+    "IdeBridge.command/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "10654d0bc96dc7e7dd6614d44588be3600d866de0479fb7938a50279728b1e69",
+      "logic": "10654d0bc96dc7e7dd6614d44588be3600d866de0479fb7938a50279728b1e69"
+    },
+    "IdeBridge.available/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "23a99c67cf42c8fae6de6d0c5e448fd1dc4b588214870e601be5cd1ef51f7e82",
+      "logic": "23a99c67cf42c8fae6de6d0c5e448fd1dc4b588214870e601be5cd1ef51f7e82"
+    },
+    "IdeBridge.perform/3": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "a655b544c3b9f4ad814124f7e10664956f41d9956a3f2274a9210205e044427e",
+      "logic": "a655b544c3b9f4ad814124f7e10664956f41d9956a3f2274a9210205e044427e"
+    },
+    "IdeBridge.hasUnsavedFiles/1": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "323b5baa6f0456b441e5e4221f2e0de39ecf700bf4ae231a14bda8ea6b86e3da",
+      "logic": "323b5baa6f0456b441e5e4221f2e0de39ecf700bf4ae231a14bda8ea6b86e3da"
+    },
+    "IdeBridge.run/5": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "4b4efd19fb602beab1cd876ba05c7a63e96b846b12f2f1e2b7b8ddda2f3ef62c",
+      "logic": "4b4efd19fb602beab1cd876ba05c7a63e96b846b12f2f1e2b7b8ddda2f3ef62c"
+    },
+    "IdeBridge.onEdt/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "855434fa9f161fa3fe6a9bd396cc7c2194b5c61939fe7995e520f2a21cc8c5ef",
+      "logic": "855434fa9f161fa3fe6a9bd396cc7c2194b5c61939fe7995e520f2a21cc8c5ef"
+    },
+    "IdeBridge.showSyncResult/5": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "d895a19890174f92560a59a51d1e817f1f769888dd93e71d55d8b0186fbffaa0",
+      "logic": "d895a19890174f92560a59a51d1e817f1f769888dd93e71d55d8b0186fbffaa0"
+    },
+    "IdeBridge.showLocationResult/5": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "ba008c3c09bc9be8c918833d9882399c2d961ac28632d427a2daa28e05a4e9b6",
+      "logic": "ba008c3c09bc9be8c918833d9882399c2d961ac28632d427a2daa28e05a4e9b6"
+    },
+    "IdeBridge.choose/4": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "4d2c30c698ad137e7622c59fb3f50c4ce841e7225ca3e59f96401d4faa88b039",
+      "logic": "4d2c30c698ad137e7622c59fb3f50c4ce841e7225ca3e59f96401d4faa88b039"
+    },
+    "IdeBridge.resolveSource/2": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "a42b671abdc58e18c750ccada4bbb5f47770143d60b18b46c92395d0bdeaafd8",
+      "logic": "a42b671abdc58e18c750ccada4bbb5f47770143d60b18b46c92395d0bdeaafd8"
+    },
+    "IdeBridge.open/3": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "3c861e46c9b5eea02ed45a1e53654b7fbb1b57534c13da416ad5edb3a00f90ab",
+      "logic": "3c861e46c9b5eea02ed45a1e53654b7fbb1b57534c13da416ad5edb3a00f90ab"
+    },
+    "IdeBridge.addJavaBreakpoint/3": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "c99e248a8d42d6a27f44fb39e2033674cc313934350cba08b1668ed5e8836e45",
+      "logic": "c99e248a8d42d6a27f44fb39e2033674cc313934350cba08b1668ed5e8836e45"
+    },
+    "IdeBridge.information/3": {
+      "file": "human/dev/humanscript/idea/IdeBridge.hs",
+      "hash": "de5edd49248764c2806482deb12a683893ce75528b25e95305dd4c1d71ab1924",
+      "logic": "de5edd49248764c2806482deb12a683893ce75528b25e95305dd4c1d71ab1924"
+    },
+    "HumanWorkflow.debugSteps/1": {
+      "file": "human/dev/humanscript/idea/HumanWorkflow.hs",
+      "hash": "81f066f6d9d0119bccebc39141d8529f444eb2476f8778b72512c1ee184df268",
+      "logic": "81f066f6d9d0119bccebc39141d8529f444eb2476f8778b72512c1ee184df268"
+    }
+  },
+  "N": {
+    "HumanActions.#children": {
+      "file": "src/main/java/dev/humanscript/idea/HumanActions.java",
+      "hash": "8a14552cfe309d7e403971b415b6dda3fdc2c375ce5d0b675ea5eb8cdc886de3",
+      "logic": "8a14552cfe309d7e403971b415b6dda3fdc2c375ce5d0b675ea5eb8cdc886de3"
+    },
+    "HumanActions.getChildren/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanActions.java",
+      "hash": "5dcba06592389546e06971945d38d246eb410e80ada256b871e64c9093b4ca58",
+      "logic": "5dcba06592389546e06971945d38d246eb410e80ada256b871e64c9093b4ca58"
+    },
+    "HumanActions.getActionUpdateThread/0": {
+      "file": "src/main/java/dev/humanscript/idea/HumanActions.java",
+      "hash": "a15e8dfee34a6beec79755547ad71b38e2757d927cd48d04c16bef934dcaebf0",
+      "logic": "a15e8dfee34a6beec79755547ad71b38e2757d927cd48d04c16bef934dcaebf0"
+    },
+    "HumanActions.action/2": {
+      "file": "src/main/java/dev/humanscript/idea/HumanActions.java",
+      "hash": "380a14ae95619c34155b30be226b28b8529526b0026bda2ead68f19c3ad89dcb",
+      "logic": "380a14ae95619c34155b30be226b28b8529526b0026bda2ead68f19c3ad89dcb"
+    },
+    "HumanLsp.fileOpened/3": {
+      "file": "src/main/java/dev/humanscript/idea/HumanLsp.java",
+      "hash": "30dda925aa85c02150e664499a649c0cbc93a06e8dd36d04aefcab6ae0386ea7",
+      "logic": "30dda925aa85c02150e664499a649c0cbc93a06e8dd36d04aefcab6ae0386ea7"
+    },
+    "HumanWorkflow.syncArguments/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "6ac6e55fee63759fa7f3161c5f7323c6e1a35016776c1ef2d709201df30dc76d",
+      "logic": "6ac6e55fee63759fa7f3161c5f7323c6e1a35016776c1ef2d709201df30dc76d"
+    },
+    "HumanWorkflow.locationArguments/5": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "79158f6a943d361df2814a0c4249e05482d3e01ed368fb348176fd59d53be2b5",
+      "logic": "79158f6a943d361df2814a0c4249e05482d3e01ed368fb348176fd59d53be2b5"
+    },
+    "HumanWorkflow.counterpartLinks/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "8607065e87d10a39f2f7412cacd681cf71f7997d267425b015950e55e4e9f528",
+      "logic": "8607065e87d10a39f2f7412cacd681cf71f7997d267425b015950e55e4e9f528"
+    },
+    "HumanWorkflow.stepsForLine/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "a3c2235745c5955e57024d18a20ef2b935a2f5cf957f93eaa9375e4c8952176f",
+      "logic": "a3c2235745c5955e57024d18a20ef2b935a2f5cf957f93eaa9375e4c8952176f"
+    },
+    "HumanWorkflow.javaBreakpoint/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "d87dbf0b74efdcd42741761fd0a51c93134fff109e86a0e3af4eedd479fa0ffe",
+      "logic": "d87dbf0b74efdcd42741761fd0a51c93134fff109e86a0e3af4eedd479fa0ffe"
+    },
+    "IdeBridge.#WORKFLOW": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "72b1f10862902e37c0e6112d76fc41e377b87145d6c49f724c41cf84798689ef",
+      "logic": "72b1f10862902e37c0e6112d76fc41e377b87145d6c49f724c41cf84798689ef"
+    },
+    "IdeBridge.managedRoot/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "b4125cba9dee70614499eed150d3b846b5caf0371f3029165cb79e2b0ebc1119",
+      "logic": "b4125cba9dee70614499eed150d3b846b5caf0371f3029165cb79e2b0ebc1119"
+    },
+    "IdeBridge.isHumanFile/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "e6272c7ae23b84aab1a9b03355a7136685c346c5e131eccd89f913721225bb2c",
+      "logic": "e6272c7ae23b84aab1a9b03355a7136685c346c5e131eccd89f913721225bb2c"
+    },
+    "IdeBridge.command/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "66ea553e5af2c63cc6f28a92980382919c78bc2debb54a5d49ae201b9c6685ab",
+      "logic": "66ea553e5af2c63cc6f28a92980382919c78bc2debb54a5d49ae201b9c6685ab"
+    },
+    "IdeBridge.available/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "67d55580ab3ae818263bc5c3fb6695a371caf3a43d2bf9af844ebc71266a2e0b",
+      "logic": "67d55580ab3ae818263bc5c3fb6695a371caf3a43d2bf9af844ebc71266a2e0b"
+    },
+    "IdeBridge.perform/3": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "753477fda2510b595b359a970b88fc42cbf0892e110c434d45c3cafc54a6703b",
+      "logic": "753477fda2510b595b359a970b88fc42cbf0892e110c434d45c3cafc54a6703b"
+    },
+    "IdeBridge.hasUnsavedFiles/1": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "ecd6551ad78fcaa0410d2c426dbbe75823bd40a15fe57a77fb3c4875b970c5ef",
+      "logic": "ecd6551ad78fcaa0410d2c426dbbe75823bd40a15fe57a77fb3c4875b970c5ef"
+    },
+    "IdeBridge.run/5": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "8ffd642c5d695789007aa4d776fa0059be01da1a8d7df51b4c1174b4a8af568e",
+      "logic": "8ffd642c5d695789007aa4d776fa0059be01da1a8d7df51b4c1174b4a8af568e"
+    },
+    "IdeBridge.onEdt/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "a5d2d3fcb69d00feb275b1ac200caf91f9a0169c1cfa26b8609146a5e45a6154",
+      "logic": "a5d2d3fcb69d00feb275b1ac200caf91f9a0169c1cfa26b8609146a5e45a6154"
+    },
+    "IdeBridge.showSyncResult/5": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "2b0fef9257c413ad06a6003eea9a6667391d939b36d6a3c1723b861e7e6d0b87",
+      "logic": "2b0fef9257c413ad06a6003eea9a6667391d939b36d6a3c1723b861e7e6d0b87"
+    },
+    "IdeBridge.showLocationResult/5": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "78a37fa744e3dce74cf46a907b020e65f871d2799cb991ec538ff602335e4738",
+      "logic": "78a37fa744e3dce74cf46a907b020e65f871d2799cb991ec538ff602335e4738"
+    },
+    "IdeBridge.choose/4": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "840872ba7d2d03c1174123ba8c72a61f5902a9f6946bea7c406eaaceb9b09d3c",
+      "logic": "840872ba7d2d03c1174123ba8c72a61f5902a9f6946bea7c406eaaceb9b09d3c"
+    },
+    "IdeBridge.resolveSource/2": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "1eabcbf794a9b837dbad0671776f8239e68ff384134c3c890d5c1b5368cd1be9",
+      "logic": "1eabcbf794a9b837dbad0671776f8239e68ff384134c3c890d5c1b5368cd1be9"
+    },
+    "IdeBridge.open/3": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "3b65806e998f639e735e31ec99fd5ab166a24e274a8b869d1d94972079d5d771",
+      "logic": "3b65806e998f639e735e31ec99fd5ab166a24e274a8b869d1d94972079d5d771"
+    },
+    "IdeBridge.addJavaBreakpoint/3": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "e20a950d2c8f4efb1b3d82e76785d27bdd58266e7a0398e3c9f95105a9491c3e",
+      "logic": "e20a950d2c8f4efb1b3d82e76785d27bdd58266e7a0398e3c9f95105a9491c3e"
+    },
+    "IdeBridge.information/3": {
+      "file": "src/main/java/dev/humanscript/idea/IdeBridge.java",
+      "hash": "7350eb36efd807093c32fe8caadeec4b6637ba9626e31bb43b1e0551969961cc",
+      "logic": "7350eb36efd807093c32fe8caadeec4b6637ba9626e31bb43b1e0551969961cc"
+    },
+    "HumanWorkflow.debugSteps/1": {
+      "file": "src/main/java/dev/humanscript/idea/HumanWorkflow.java",
+      "hash": "6abcb570d56374f66f494f0d09862a9a1588bd741d2a12c5605b4c6c278575a3",
+      "logic": "6abcb570d56374f66f494f0d09862a9a1588bd741d2a12c5605b4c6c278575a3"
+    }
+  },
+  "hierarchy": {
+    "H": {
+      "HumanActions": {
+        "file": "human/dev/humanscript/idea/HumanActions.hs",
+        "header": "class HumanActions extends ActionGroup"
+      },
+      "HumanLsp": {
+        "file": "human/dev/humanscript/idea/HumanLsp.hs",
+        "header": "class HumanLsp implements LspServerSupportProvider"
+      }
+    },
+    "N": {
+      "HumanActions": {
+        "file": "src/main/java/dev/humanscript/idea/HumanActions.java",
+        "header": "class HumanActions extends ActionGroup"
+      },
+      "HumanLsp": {
+        "file": "src/main/java/dev/humanscript/idea/HumanLsp.java",
+        "header": "class HumanLsp implements LspServerSupportProvider"
+      }
+    }
+  }
+}
