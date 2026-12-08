@@ -24,19 +24,15 @@ Use `return` to exit a function. After a braced `if`, use `-> { ... }` or `else 
 
 ## How HumanScript works
 
+Developers and AI work together on the application logic in HumanScript. The developer defines the intended behavior and reviews changes. AI translates the agreed logic into the project's target language. This gives developers a way to work with a new programming language while keeping the application logic readable and under their control.
+
 ```mermaid
 flowchart TD
-    Author["Developer edits .hs in the IDE"] --> Preview["hs plans from both source trees and the accepted baseline"]
-    Preview -->|Conflict| Stop["Show the diagnostics or diff to the developer"]
-    Preview -->|Approve plan| Candidate["Parse the source and ask the provider for a translation"]
-    Context["human.manage, human.rules and relevant signatures"] --> Candidate
-    Candidate --> Verify["Check the translation against the intent and validate staged native code"]
-    Verify -->|Failed| Stop
-    Stop -->|Fix and preview again| Author
-    Verify -->|Passed| Accept["Publish native code, source maps and the new baseline"]
-    Accept --> Native["Run or debug in the IDE with the native toolchain"]
-    Native -->|Debugger pauses| Map["Map the real frame back to .hs or a Step when available"]
-    Map --> Author
+    HS["HumanScript (.hs)<br/>Developer and AI work on the logic together"]
+    Target["Target programming language<br/>Python, Java, Rust, TypeScript, …"]
+    Native["Native code<br/>Regular project source for build, run, and debug"]
+    HS -->|AI translates the logic| Target
+    Target -->|Validate and sync into the project| Native
 ```
 
 The preview makes no provider calls. Apply uses the approved plan ID and rechecks source files before publishing. A failed comparison or build leaves the accepted files usable. Support for Steps, typed IR and debugging varies by adapter. In `BIDIRECTIONAL` mode you can also review changes from native code using `b2a`. [Sync rules](spec/04-sync.md) · [Steps and source maps](spec/03-ir-and-mapping.md)

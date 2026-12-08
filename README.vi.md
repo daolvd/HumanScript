@@ -24,19 +24,15 @@ Dùng `return` để thoát khỏi hàm. Sau khối `if`, dùng `-> { ... }` ho�
 
 ## HumanScript hoạt động thế nào
 
+Người viết và AI cùng xây dựng logic ứng dụng trong HumanScript. Người viết xác định hành vi mong muốn và duyệt thay đổi. AI chuyển logic đã thống nhất sang ngôn ngữ đích của dự án. Cách này giúp người viết dễ tiếp cận ngôn ngữ lập trình mới, đồng thời vẫn đọc hiểu và kiểm soát được logic của chương trình.
+
 ```mermaid
 flowchart TD
-    Author["Người viết sửa .hs trong IDE"] --> Preview["hs lập plan từ hai phía và baseline đã duyệt"]
-    Preview -->|Có xung đột| Stop["Hiện lỗi hoặc khác biệt để người viết xử lý"]
-    Preview -->|Duyệt plan| Candidate["Phân tích cú pháp và yêu cầu provider tạo bản dịch"]
-    Context["human.manage, human.rules và chữ ký liên quan"] --> Candidate
-    Candidate --> Verify["Đối chiếu với ý định rồi kiểm tra native trong bản stage"]
-    Verify -->|Lỗi| Stop
-    Stop -->|Sửa rồi xem lại plan| Author
-    Verify -->|Đạt| Accept["Ghi mã native, source map và baseline mới"]
-    Accept --> Native["IDE chạy hoặc debug bằng toolchain native"]
-    Native -->|Debugger dừng| Map["Ánh xạ frame thực về dòng .hs hoặc Step nếu có dữ liệu"]
-    Map --> Author
+    HS["HumanScript (.hs)<br/>Người viết và AI cùng xây dựng logic"]
+    Target["Ngôn ngữ lập trình đích<br/>Python, Java, Rust, TypeScript, …"]
+    Native["Mã nguồn native<br/>Dùng toolchain của dự án để build, chạy và debug"]
+    HS -->|AI chuyển logic sang ngôn ngữ đích| Target
+    Target -->|Kiểm tra và đồng bộ vào dự án| Native
 ```
 
 Preview không gọi agent. Apply dùng plan ID đã duyệt và kiểm tra lại các file trước khi ghi. Nếu đối chiếu hoặc build thất bại, mã đã chấp nhận vẫn dùng được. Mức hỗ trợ cho Steps, typed IR và debugger phụ thuộc vào adapter. Chiều `b2a` cho phép xem xét thay đổi từ native khi dự án dùng `BIDIRECTIONAL`. [Quy tắc đồng bộ](spec/04-sync.md) · [Steps và source map](spec/03-ir-and-mapping.md)
