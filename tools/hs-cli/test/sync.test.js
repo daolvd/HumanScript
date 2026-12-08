@@ -723,3 +723,44 @@ test('hs status says where the project stands; hs skill update refreshes the ski
   assert.equal(fs.readFileSync(`${skill}.bak`, 'utf8'), 'old\n');
   assert.match(fs.readFileSync(skill, 'utf8'), /^name: hs$/m);
 });
+
+test('a member removed on both sides still requires native validation before acceptance', (t) => {
+  const { proj } = reviewedProject(t);
+  write(proj, 'human/GoogleService.hs', 'class GoogleService {\n}\n');
+  write(proj, 'src/GoogleService.java', 'class GoogleService {\n}\n');
+  const p = cli(['sync', 'both', '--dir', proj]);
+  assert.match(p.out, /accept\s+both\s+GoogleService\.connect\/0/);
+  assert.doesNotMatch(p.out, /conflict\s+both\s+GoogleService\.connect/);
+  assert.ok(JSON.parse(read(proj, '.human/baseline.json')).H['GoogleService.connect/0']);
+
+  const failed = cli(['sync', 'both', '--apply', '--plan', planId(p.out), '--dir', proj]);
+  assert.equal(failed.code, 4, failed.err || failed.out);
+  assert.ok(JSON.parse(read(proj, '.human/baseline.json')).N['GoogleService.connect/0']);
+});
+
+test('a member removed on both sides is dropped from the baseline without an agent after validation', (t) => {
+  const proj = tmp(t);
+  fs.mkdirSync(path.join(proj, 'src'));
+  write(proj, 'src/Main.java', 'class Main {\n    public static void main(String[] args) {}\n}\n');
+  write(proj, 'src/Unused.java', 'class Unused {\n    int value() { return 42; }\n}\n');
+  const init = cli(['init', '--dir', proj]);
+  assert.equal(init.code, 0, init.err || init.out);
+  write(proj, 'human/Unused.hs', 'class Unused {\n}\n');
+  write(proj, 'src/Unused.java', 'class Unused {\n}\n');
+  const p = cli(['sync', 'both', '--dir', proj]);
+  assert.match(p.out, /accept\s+both\s+Unused\.value\/0/);
+  const applied = cli(['sync', 'both', '--apply', '--plan', planId(p.out), '--dir', proj]);
+  assert.equal(applied.code, 0, applied.err || applied.out);
+  const baseline = JSON.parse(read(proj, '.human/baseline.json'));
+  assert.equal(baseline.H['Unused.value/0'], undefined);
+  assert.equal(baseline.N['Unused.value/0'], undefined);
+});
+
+test('--prefer human writes back a member that was removed from native code', (t) => {
+  const { proj } = reviewedProject(t);
+  write(proj, 'src/GoogleService.java', 'class GoogleService {\n}\n');
+  assert.match(cli(['sync', 'a2b', '--dir', proj]).out, /blocked\s+b2a\s+GoogleService\.connect\/0/);
+  const p = cli(['sync', 'a2b', '--prefer', 'human', '--dir', proj]);
+  assert.match(p.out, /render\s+a2b\s+GoogleService\.connect\/0/);
+  assert.match(p.out, /writes it back/);
+});

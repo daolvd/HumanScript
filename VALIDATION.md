@@ -329,3 +329,15 @@ The parser records original arrow offsets and expands them to `else` in the tran
 | Packages and documentation | ZIP and VSIX integrity and SHA-256 checks exited 0. Local guide links resolved in both languages. See the [preview packages](docs/releases.md), [checksums](docs/SHA256SUMS) and [Marketplace instructions](docs/publishing.md). |
 
 This pass used the committed source and previous native debugger recordings. It ran no new provider conversions or interactive debugger sessions and submitted neither package to an IDE Marketplace. It added no helpers.
+
+## Sync removal handling and GitHub snapshot (2026-12-08)
+
+| Check | Result |
+|---|---|
+| Focused CLI tests, attempt 1 | Exit 1. The success fixture had removed the main method, so the Java runtime test stopped the apply. |
+| Focused CLI tests, attempt 2 | Exit 0. All three tests passed after the success fixture switched to an unused member. A native validation failure returned exit 4 and kept the baseline. A valid removal cleared both entries. The preference case planned restoration. |
+| CLI suite | `npm --prefix tools/hs-cli test` exited 0 with 127 passes and one skip because Godot was unavailable. Python 3.12 with schema dependencies was used. |
+| Kit validation | System Python exited 1 because PyYAML was missing. The Python 3.12 environment with schema dependencies ran `tools/validate_kit.py` with exit 0. |
+| VS Code debugger tests | `node --test tools/vscode-humanscript/test/debug.test.js` exited 0 with ten passes. |
+
+Only the removal handling, its CLI help, spec and tests are included from the pending code changes. The optional-purpose work and other draft edits are retained locally. No new production helpers. The sync tests used a mock translation provider and real Java validation. The IDE packages retain the build and runtime evidence from the preceding release checks.
