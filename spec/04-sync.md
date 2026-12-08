@@ -13,6 +13,10 @@ Renames use stable IDs and AST evidence; deletes use tombstones until accepted. 
 
 Manager manifests follow same three-way policy, dependency resolution only after review. File watcher debounces and coalesces; generation writes tagged by transaction ID/hash, prevent loops. No watcher writes while editor unsaved buffers or conflicts. Per-symbol cache invalidated by contract/version changes.
 
+## Removed members
+
+The accepted baseline changes only through an applied plan (or on-save acceptance). Preview writes nothing. A member removed on both sides is accepted without an agent. If the baseline had a native member, the native build must pass before its baseline entry is dropped. A member removed on one side is deleted on the other only with `--allow-delete`. An explicit `--prefer` naming the side that still has the member writes it back.
+
 ## Opt-in forward sync before run
 
 `autosync: true` enables a forward plan before `hs run`. `hs autosync --true` authorizes the local provider list for this checkout and checks for pending changes immediately. The run applies the current forward plan through the same baseline, verification and native validation gates as manual apply. Conflict, stale plan, verification failure or native validation failure prevents launch. Native-only drift is reported. Reverse changes and deletes require manual review. `autosync: false` leaves sync as a separate command. On save, VS Code may accept comment and purpose edits which need neither an agent nor native validation. It displays a recommendation for behavioral changes.

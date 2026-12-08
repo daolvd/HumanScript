@@ -121,6 +121,14 @@ function computePlan(root, cfg, mode, options = {}) {
       continue;
     }
     if (!hCh && !nCh) continue;
+    if (!hm && !nm) {
+      ops.push({
+        key, dir: 'both', action: 'accept', checkNative: Boolean(nbE),
+        reason: 'removed on both sides; the baseline entry is dropped',
+        sourceFile: null, targetFile: null, human: null, native: null,
+      });
+      continue;
+    }
     // Only comments or the purpose statement changed: behavior is the same, so no agent call is needed.
     const hMeta = hCh && hm && hbE && hbE.logic && hbE.logic === hm.logic;
     const nMeta = nCh && nm && nbE && nbE.logic && nbE.logic === nm.logic;
@@ -145,6 +153,14 @@ function computePlan(root, cfg, mode, options = {}) {
           : 'TGT001 edit the matching abstract declaration on both sides before syncing',
         human: hm?.file, native: nm?.file,
       });
+      continue;
+    }
+    // One side removed the member and --prefer names the side that still has it: write it back.
+    const restore = (o.prefer === 'human' && hm && !nm && nbE) || (o.prefer === 'native' && nm && !hm && hbE);
+    if (restore && !(hReal && nReal)) {
+      const op = planChange(o.prefer === 'human' ? 'H' : 'N', key, { H, N, allowDelete, cfg });
+      if (op.action === 'render') op.reason = `removed on the other side; --prefer ${o.prefer} writes it back`;
+      ops.push(op);
       continue;
     }
     if (hReal && nReal && o.prefer) {

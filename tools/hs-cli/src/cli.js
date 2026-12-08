@@ -32,7 +32,8 @@ const SYNC_USAGE = `Usage: hs sync [direction] [--provider NAME] [--preview | --
   --provider claude | codex | agy   override human.manage for this invocation.
   --allow-delete   also delete members removed on the changed side.
   --adopt         with b2a, include untouched method skeletons from hs init.
-  --prefer human|native   resolve conflicts (both sides changed a member) by keeping that side.
+  --prefer human|native   resolve conflicts (both sides changed a member) by keeping that side,
+                          or write back a member that the other side removed.
   --allow-project-build   allow the reviewed Maven or Gradle build and tests to run offline.
   --no-verify      skip the second agent check that the translation matches its source.
   Edits to comments or purpose only are accepted without an agent call. A HumanScript member that still
