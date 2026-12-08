@@ -238,3 +238,14 @@ The editor recognizes Java-shaped classes, method declarations and calls, fields
 Logs are under `/private/tmp/hs-editor-work/`. The decoded editor video `IntelliJ-HumanScript-editor.mp4` shows the native popup, import, and Enter indentation. `IntelliJ-HumanScript-format-before.png` and `IntelliJ-HumanScript-format-after.png` show the final sandbox. These files and both debugger videos are in `~/Documents/HumanScript validation 2026-12-08/`.
 
 The editor changes are in the CLI language service, IntelliJ editor bindings, and VS Code package. `editor-java.js` supplies semantic roles and project completion, `prose-verbs.js` tags the prose, and `editor-format.js` supplies the shared indentation edits. IntelliJ uses its file type, annotator, completion and formatting extension points. VS Code uses semantic tokens and the language configuration. Auto-import resolves managed project types with a unique match. It does not index arbitrary JDK or dependency classpaths. Reformat normalizes the structural indentation of mixed documents. Verb tagging is probabilistic and can miss or misclassify a verb.
+
+## Pink HumanScript folder in IntelliJ (2026-12-08)
+
+| Check | Observed result |
+| --- | --- |
+| Gradle | `clean test buildPlugin verifyPluginStructure` exited 0 with JDK 21 and the IntelliJ IDEA 2025.3.2 SDK. `HumanWorkflow` smoke tests passed. |
+| IntelliJ sandbox | IDEA loaded HumanScript Kit 0.1.0 from the new ZIP. The screenshot from the sandbox shows a pink icon and label on the managed `human/` folder. Log `/private/tmp/hs-pink-folder.r7AEJ8/log/idea.log`. |
+| ZIP | `unzip -tq` and comparison of the ZIP's JAR to the loaded JAR both exited 0. SHA-256 `a9f5a2a973b0c1915b6d61e81e3bafc982e8beb4c20073ea1570f369d74d27a0`. [IntelliJ ZIP](tools/intellij-humanscript/dist/humanscript-intellij-0.1.0.zip) |
+| Run configuration | The selected `Debug Fixture` configuration targets Java `Main` with the IDE Build step. Compiling its source with JDK 21 `javac -g` and running it with `java` both exited 0. The fixture emitted no output. This run was outside the IDE. Toolbar Run uses the existing Java and has no HumanScript sync task. |
+
+The folder decorator and icon are in the IntelliJ plugin. A shared folder check now serves both the existing file association and the decorator. No HumanScript translation was needed for these SDK changes. The debugger smoke fixture only supplies HumanScript for `target()`; Java also contains `normalize()` and the JVM entry point.

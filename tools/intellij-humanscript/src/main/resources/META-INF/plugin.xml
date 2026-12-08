@@ -11,6 +11,7 @@
     <extensions defaultExtensionNs="com.intellij">
         <fileType name="HumanScript" language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType" fieldName="INSTANCE"/>
         <fileTypeOverrider implementation="dev.humanscript.idea.HumanFileType$Association"/>
+        <projectViewNodeDecorator implementation="dev.humanscript.idea.HumanSourceFolder"/>
         <lang.parserDefinition language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Parser"/>
         <lang.syntaxHighlighterFactory language="HumanScript" implementationClass="dev.humanscript.idea.HumanFileType$Highlighter"/>
         <externalAnnotator language="HumanScript" implementationClass="dev.humanscript.idea.HumanEditor$Annotator"/>

@@ -37,6 +37,15 @@ public final class HumanFileType extends LanguageFileType {
         return IconLoader.getIcon("/icons/humanscript-file.svg", HumanFileType.class);
     }
 
+    static boolean isHumanRoot(VirtualFile directory) {
+        if (directory == null || !directory.isDirectory() || !directory.isInLocalFileSystem()
+                || !"human".equals(directory.getName()) || directory.getParent() == null) {
+            return false;
+        }
+        // File-type queries can run on the EDT, where loading VFS children is forbidden.
+        return Files.isRegularFile(directory.getParent().toNioPath().resolve("human.manage"));
+    }
+
     public static final class Association implements FileTypeOverrider {
         @Override
         public LanguageFileType getOverriddenFileType(@NotNull VirtualFile file) {
@@ -44,12 +53,7 @@ public final class HumanFileType extends LanguageFileType {
                 return null;
             }
             for (VirtualFile dir = file.getParent(); dir != null; dir = dir.getParent()) {
-                if ("human".equals(dir.getName()) && dir.getParent() != null) {
-                    // File-type queries also run on the EDT, where loading VFS children is forbidden.
-                    if (Files.isRegularFile(dir.getParent().toNioPath().resolve("human.manage"))) {
-                        return INSTANCE;
-                    }
-                }
+                if (isHumanRoot(dir)) return INSTANCE;
             }
             return null;
         }

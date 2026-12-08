@@ -4,6 +4,8 @@ The workflow for counterpart navigation, Steps, breakpoints and sync settings is
 
 The [tested plugin ZIP](dist/humanscript-intellij-0.1.0.zip) ran in an isolated IntelliJ IDEA 2025.3.2 sandbox. See the [per-attempt validation report](../../VALIDATION.md#debugger-in-humanscript--intellij-and-vs-code).
 
+The Project tree displays the `human/` folder next to `human.manage` with a pink icon and label.
+
 ## Sync and build
 
 Use JDK 21, Gradle 9, Node.js and IntelliJ IDEA 2025.3.2. Build against the full IntelliJ distribution for its Java and JetBrains LSP APIs. The packaged plugin loads its actions in free mode with Java enabled. IntelliJ's Ultimate and LSP modules enable the optional language service. Start at the kit root and use the CLI from this checkout so the plugin gets the matching LSP and source-map commands.
@@ -30,6 +32,8 @@ Replace `codex` with `claude` or `agy` if that is your configured provider. Run 
 ## Test in the sandbox IDE
 
 From the kit root, make a scratch copy of the checked debugger fixture with its three reviewed Steps.
+
+The debugger fixture maps `target()` in `Main.hs`. Its Java source also contains `normalize()` and the `main(String[] args)` test harness. IntelliJ's toolbar Run and Debug use the selected Java configuration. Sync saved `.hs` changes before launching to include them in the build.
 
 ```sh
 FIXTURE="$(mktemp -d -t hs-intellij-demo)"
