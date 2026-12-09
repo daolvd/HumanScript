@@ -3,14 +3,17 @@ name: hs
 description: Adopt an existing project, scaffold a new project, synchronize HumanScript and native code, or run the native project from Claude Code, Codex or AGY. Use for "/hs init", "/hs sync", "/hs autosync --true", "/hs autosync --false" or "/hs run".
 argument-hint: "init | sync a>b|b>a|a<>b|get|set|recommend | autosync --true|--false | run [file] [--provider claude|codex|agy] [--no-sync] [-- args]"
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 # hs
 
 Use the `hs` CLI for initialization, synchronization, and native validation. Implement requested behavior in HumanScript and let the CLI generate and validate the native patch. Use `return` to exit a function. After a braced `if` branch, write `-> { ... }` or `else { ... }` for the fallback.
 
-## Init writes the project's agent files
-`hs init` installs `AGENTS.md` for all agents, `CLAUDE.md` for Claude Code, and this skill under `.claude/skills/hs/` and `.agents/skills/hs/`. When an agent does not discover skills automatically, read `AGENTS.md` and this skill from the project. Existing instructions and skill copies are preserved.
+## Default skills for AI work
+- Read the sibling `humanscript-writer/SKILL.md` before writing or revising a `.hs` file.
+- Read the sibling `humanscript-compiler/SKILL.md` before checking or converting HumanScript to native code. The CLI passes its bundled compiler guidance to the provider for forward translation and the writer guidance for reverse translation.
+
+`hs init` installs `AGENTS.md` for all agents, `CLAUDE.md` for Claude Code, and all three skills under `.claude/skills/` and `.agents/skills/`. Existing instructions and skill copies are preserved. Run `hs skill update` to install missing skills and refresh existing copies with backups.
 
 Read `project.context.md` for the project layout, configuration locations and native commands. Read `human.manage` for the configured source roots, build, sync direction, autosync and provider priority. For existing members, look up the member ID in `.human/maps.json` and open its `human` and `native` paths. Init can record the first file pairs as examples in the project context. The accepted member map is refreshed on apply.
 
@@ -27,7 +30,7 @@ Parse `$ARGUMENTS` and map them to CLI arguments. Pass them as an argument array
 | `autosync --true` | `hs autosync --true` to authorize this project and sync pending HumanScript changes |
 | `autosync --false` | `hs autosync --false` to disable and revoke the local authorization |
 | `status` | `hs status` (where the project stands and the next command; no agent calls) |
-| `skill update` | `hs skill update` (refresh this skill's copy from the kit) |
+| `skill update` | `hs skill update` (refresh the bundled skills from the kit) |
 | `run` | `hs run` (validate or launch using the manifest) |
 | `run <file>` | `hs run <file>` for a HumanScript file or its native counterpart |
 | `run <file> -- args` | the same, with the arguments after `--` passed to the program |

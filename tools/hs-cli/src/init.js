@@ -14,7 +14,7 @@ const { supportedNames } = require('./langs');
 const { SWIFT_SDKS } = require('./langs/swift');
 const { discoverProject } = require('./discover');
 const { nativeFiles, safeProjectPath } = require('./project');
-const { SKILL_SOURCE, SKILL_TARGETS, skillUpdateNotice } = require('./skill');
+const { bundledSkills, skillUpdateNotice } = require('./skill');
 
 const HUMAN = 'human';
 const PROJECT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -72,6 +72,7 @@ File này do \`hs init\` tạo. Mọi agent (Claude Code, Codex, agy) làm việ
 ## Cấu trúc
 - \`project.context.md\`: dự án làm gì và đang xây dựng gì. Đọc trước khi bắt đầu việc mới.
 - Skill \`hs\`: đọc \`.agents/skills/hs/SKILL.md\` để cấu hình, tạo tính năng và đồng bộ.
+- Khi viết hoặc sửa file \`.hs\`, đọc \`.agents/skills/humanscript-writer/SKILL.md\`. Khi kiểm tra hoặc chuyển HumanScript sang native, đọc \`.agents/skills/humanscript-compiler/SKILL.md\`.
 - Tra ID member trong \`.human/maps.json\` để tìm cặp file HumanScript ↔ native. Đọc file native tương ứng và chữ ký các symbol liên quan trước khi sửa HumanScript.
 - \`${src}/\`: code native (${lang.label}). Đây là code chạy thật.
 - \`human/\`: HumanScript, mô tả cùng member bằng văn xuôi. Đây là phía người đọc và sửa.
@@ -132,6 +133,7 @@ Created by \`hs init\`. Every agent (Claude Code, Codex, agy) working in this pr
 ## Layout
 - \`project.context.md\`: what the project does and what is being built. Read it before starting new work.
 - Read the \`hs\` skill at \`.agents/skills/hs/SKILL.md\` for project setup, feature development and sync.
+- When writing or editing \`.hs\` files, read \`.agents/skills/humanscript-writer/SKILL.md\`. When checking HumanScript or converting it to native code, read \`.agents/skills/humanscript-compiler/SKILL.md\`.
 - Look up the member ID in \`.human/maps.json\` for its HumanScript ↔ native file pair. Read the native file and relevant symbol signatures before editing HumanScript.
 - \`${src}/\`: the ${lang.label} code that actually runs.
 - \`human/\`: the HumanScript description of the same members, written as plain prose.
@@ -220,8 +222,8 @@ function manifestFor(name, { lang, src, build, framework, swiftSdk, asgiEntry },
 
 const USAGE = `Usage: hs init [--target LANG] [--src PATH] [--swift-sdk SDK] [--doc-lang vi|en] [--name NAME] [--dir PATH] [--dry-run] [--offline]
 
-  init       Create human.manage, human.rules, project.context.md, AGENTS.md, CLAUDE.md, the hs skill in
-             .claude/skills/hs/ and .agents/skills/hs/ and the mirrored human/ skeleton of the discovered source tree.
+  init       Create human.manage, human.rules, project.context.md, AGENTS.md, CLAUDE.md, the bundled skills
+             in .claude/skills/ and .agents/skills/, and the mirrored human/ skeleton of the discovered source tree.
              Never overwrites. If human.manage, human.rules, a human/ file or the baseline exists, nothing is
              written (exit 3). An existing project.context.md, AGENTS.md, CLAUDE.md or skill copy is kept.
   --doc-lang Language of the prose, placeholders and agent files: vi (default) or en.
@@ -413,13 +415,14 @@ async function init(args, out, err) {
     throw e;
   }
 
-  let skillText;
+  let skills;
   try {
-    skillText = fs.readFileSync(SKILL_SOURCE, 'utf8');
+    skills = bundledSkills();
   } catch (e) {
-    err.write(`hs init: cannot read the hs skill at ${SKILL_SOURCE} (${e.code || e.message}). Reinstall the HumanScript kit.\n`);
+    err.write(`hs init: cannot read bundled skills (${e.message}). Reinstall the HumanScript kit.\n`);
     return 7;
   }
+  const skillText = skills.find(({ name }) => name === 'hs').content;
 
   const en = opts.docLang === 'en';
   const targets = [
@@ -433,7 +436,7 @@ async function init(args, out, err) {
     { rel: 'project.context.md', content: en ? contextForEn(name, project, mainValue, nativeEntries) : contextFor(name, project, mainValue, nativeEntries) },
     { rel: 'AGENTS.md', content: en ? agentsForEn(name, project) : agentsFor(name, project) },
     { rel: 'CLAUDE.md', content: en ? CLAUDE_MD_EN : CLAUDE_MD },
-    ...SKILL_TARGETS.map((rel) => ({ rel, content: skillText })),
+    ...skills,
   ];
   const kept = optional.filter((t) => exists(path.join(root, t.rel)));
   targets.push(...optional.filter((t) => !kept.includes(t)));

@@ -48,9 +48,37 @@ test('fresh project: creates the project files and nothing else', (t) => {
   assert.deepEqual(fs.readdirSync(path.join(proj, 'src')), [], 'must not create native source');
   assert.deepEqual(
     listAll(proj).sort(),
-    ['.agents', '.agents/skills', '.agents/skills/hs', '.agents/skills/hs/SKILL.md', '.human', '.human/baseline.json', '.human/maps.json', '.claude', '.claude/skills', '.claude/skills/hs', '.claude/skills/hs/SKILL.md',
+    ['.agents', '.agents/skills', '.claude', '.claude/skills',
+     ...['.agents/skills', '.claude/skills'].flatMap((dir) => ['hs', 'humanscript-compiler', 'humanscript-writer']
+       .flatMap((name) => [`${dir}/${name}`, `${dir}/${name}/SKILL.md`])),
+     '.human', '.human/baseline.json', '.human/maps.json',
      'AGENTS.md', 'CLAUDE.md', 'human', 'human.manage', 'human.rules', 'project.context.md', 'human/.gitkeep', 'src'].sort()
   );
+});
+
+test('agent instructions route writing and conversion, and skill update backfills both skills', (t) => {
+  const proj = tmpDir(t);
+  for (const language of ['vi', 'en']) {
+    const root = path.join(proj, language);
+    fs.mkdirSync(root);
+    const init = hs(['init', '--offline', '--doc-lang', language, '--dir', root]);
+    assert.equal(init.code, 0, init.stderr);
+    const instructions = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+    for (const name of ['humanscript-compiler', 'humanscript-writer']) {
+      assert.ok(instructions.includes(`.agents/skills/${name}/SKILL.md`));
+      for (const dir of ['.agents/skills', '.claude/skills']) {
+        fs.unlinkSync(path.join(root, dir, name, 'SKILL.md'));
+      }
+    }
+    const update = hs(['skill', 'update', '--dir', root]);
+    assert.equal(update.code, 0, update.stderr);
+    for (const name of ['humanscript-compiler', 'humanscript-writer']) {
+      for (const dir of ['.agents/skills', '.claude/skills']) {
+        const content = fs.readFileSync(path.join(root, dir, name, 'SKILL.md'), 'utf8');
+        assert.ok(content.startsWith(`---\nname: ${name}\n`));
+      }
+    }
+  }
 });
 
 test('human.rules matches the example policy (ignoring the generated header comment)', (t) => {
@@ -219,9 +247,8 @@ test('hs init --doc-lang en writes English placeholders, agent files and semanti
 
 test('init recommends an upstream skill update without replacing the project copy', async (t) => {
   const { main } = require('../src/cli');
-  const { SKILL_TARGET } = require('../src/skill');
   const root = tmpDir(t);
-  const file = path.join(root, SKILL_TARGET);
+  const file = path.join(root, '.claude/skills/hs/SKILL.md');
   const installed = '---\nname: hs\nmetadata:\n  version: "0.1.0"\n---\nProject edits\n';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, installed);

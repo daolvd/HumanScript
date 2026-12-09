@@ -15,6 +15,8 @@ hs status
 
 Init detects the target and writes the manifest, rules, project context, HumanScript source tree and local agent instructions. For a custom layout use `hs init --target LANG --src PATH`. The current CLI works with a single selected native module. Check the detection output before initializing a project with multiple modules.
 
+For AI-assisted work, `hs init` installs three skills under `.agents/skills/` and `.claude/skills/`. The agent uses `hs` for the project workflow, `humanscript-writer` to write or revise readable `.hs` files, and `humanscript-compiler` to check HumanScript and convert it to native code. The CLI automatically sends the relevant guidance when a sync needs a provider. In an existing project, run `hs skill update` to install the skills.
+
 | File | Role |
 | --- | --- |
 | `human.manage` | Target, build, entry point, sync direction, autosync and provider order |

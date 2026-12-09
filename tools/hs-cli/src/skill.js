@@ -3,10 +3,30 @@
 const fs = require('fs');
 const path = require('path');
 
-const SKILL_SOURCE = path.resolve(__dirname, '..', '..', '..', 'skills', 'hs', 'SKILL.md');
-const SKILL_TARGET = '.claude/skills/hs/SKILL.md';
-const SKILL_TARGETS = [SKILL_TARGET, '.agents/skills/hs/SKILL.md'];
+const SKILLS_ROOT = path.resolve(__dirname, '..', '..', '..', 'skills');
+const COMPILER_SKILL = 'humanscript-compiler';
+const WRITER_SKILL = 'humanscript-writer';
+const SKILL_NAMES = ['hs', COMPILER_SKILL, WRITER_SKILL];
+const SKILL_DIRS = ['.claude/skills', '.agents/skills'];
 const UPSTREAM_SKILL = 'https://raw.githubusercontent.com/daolvd/HumanScript/main/skills/hs/SKILL.md';
+
+function readSkill(name) {
+  return fs.readFileSync(path.join(SKILLS_ROOT, name, 'SKILL.md'), 'utf8');
+}
+
+function bundledSkills() {
+  return SKILL_NAMES.flatMap((name) => {
+    const content = readSkill(name);
+    return SKILL_DIRS.map((dir) => ({ name, rel: `${dir}/${name}/SKILL.md`, content }));
+  });
+}
+
+function providerGuidance(name) {
+  const section = readSkill(name).split(/^## /m).find((section) => /^Provider guidance\r?\n/.test(section));
+  const guidance = section?.slice(section.indexOf('\n') + 1).trim();
+  if (!guidance) throw new Error(`Missing provider guidance in the bundled ${name} skill`);
+  return guidance;
+}
 
 function skillVersion(text) {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
@@ -24,7 +44,8 @@ function newerVersion(a, b) {
 }
 
 async function skillUpdateNotice(root, bundled, { offline = false } = {}) {
-  const installed = SKILL_TARGETS.flatMap((rel) => {
+  const installed = SKILL_DIRS.flatMap((dir) => {
+    const rel = `${dir}/hs/SKILL.md`;
     try {
       const text = fs.readFileSync(path.join(root, rel), 'utf8');
       return [{ rel, text, version: skillVersion(text) }];
@@ -60,4 +81,4 @@ async function skillUpdateNotice(root, bundled, { offline = false } = {}) {
   return unavailable;
 }
 
-module.exports = { SKILL_SOURCE, SKILL_TARGET, SKILL_TARGETS, skillUpdateNotice };
+module.exports = { COMPILER_SKILL, WRITER_SKILL, bundledSkills, providerGuidance, skillUpdateNotice };

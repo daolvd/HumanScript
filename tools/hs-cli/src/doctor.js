@@ -61,14 +61,13 @@ function checks(root) {
   const py = probe('python3', ['-c', 'import yaml, jsonschema']);
   list.push({ name: 'python3 with PyYAML and jsonschema (kit validator only)', required: false, ...py, hint: 'install PyYAML and jsonschema for tools/validate_kit.py' });
   list.push({ name: 'human.manage in this folder', required: false, ok: exists(path.join(root, 'human.manage')), detail: root, hint: 'run hs init' });
-  const { SKILL_SOURCE, SKILL_TARGETS } = require('./skill');
+  const { bundledSkills } = require('./skill');
   if (exists(path.join(root, 'human.manage'))) {
-    const source = fs.readFileSync(SKILL_SOURCE, 'utf8');
-    for (const rel of SKILL_TARGETS) {
+    for (const { name, rel, content } of bundledSkills()) {
       const copy = path.join(root, rel);
       const present = fs.existsSync(copy);
-      const ok = present && fs.statSync(copy).isFile() && fs.readFileSync(copy, 'utf8') === source;
-      list.push({ name: `/hs skill in ${rel}`, required: false, ok, detail: ok ? 'same as the kit' : 'missing or outdated', hint: 'run hs skill update' });
+      const ok = present && fs.statSync(copy).isFile() && fs.readFileSync(copy, 'utf8') === content;
+      list.push({ name: `/${name} skill in ${rel}`, required: false, ok, detail: ok ? 'same as the kit' : 'missing or outdated', hint: 'run hs skill update' });
     }
   }
   list.push({ name: 'project.context.md in this folder', required: false, ok: exists(path.join(root, 'project.context.md')), detail: root, hint: 'hs init creates it; fill it in so agents know the project' });

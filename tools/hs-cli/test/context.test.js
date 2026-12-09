@@ -30,6 +30,17 @@ test('Java translation prompts preserve mixed control flow and explain prose ste
   assert.match(reverse, /Describe what each step does and put any function name after the description/);
 });
 
+test('translation prompts use compiler guidance for native code and writer guidance for HumanScript', () => {
+  const compilerRule = 'Preserve comparison boundaries, iteration and branch order';
+  const writerRule = 'Write each step in execution order';
+  const forward = buildPrompt(req);
+  const reverse = buildPrompt({ ...req, dir: 'b2a' });
+  assert.ok(forward.includes(compilerRule));
+  assert.ok(!forward.includes(writerRule));
+  assert.ok(reverse.includes(writerRule));
+  assert.ok(!reverse.includes(compilerRule));
+});
+
 test('readProjectContext returns the file, empty when missing, and caps long text', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-ctx2-'));
   try {

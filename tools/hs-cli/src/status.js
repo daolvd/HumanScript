@@ -1,7 +1,7 @@
 'use strict';
 
 // hs status: one screen that says where the project stands and what to do next. No agent calls, no writes.
-// hs skill update: refreshes the project's copy of the /hs skill from the kit.
+// hs skill update: refreshes the project's bundled skills from the kit.
 
 const fs = require('fs');
 const path = require('path');
@@ -54,24 +54,23 @@ function statusCommand(args, out) {
 function skillCommand(args, out) {
   if (args[0] !== 'update') throw new Diag(64, 'usage: hs skill update [--dir PATH]');
   const root = dirArg(args, 'skill');
-  const { SKILL_SOURCE, SKILL_TARGETS } = require('./skill');
-  const source = fs.readFileSync(SKILL_SOURCE, 'utf8');
-  const copies = SKILL_TARGETS.map((rel) => ({
-    rel, target: safeProjectPath(root, rel), backup: safeProjectPath(root, `${rel}.bak`),
+  const { bundledSkills } = require('./skill');
+  const copies = bundledSkills().map(({ rel, content }) => ({
+    rel, content, target: safeProjectPath(root, rel), backup: safeProjectPath(root, `${rel}.bak`),
   }));
-  for (const { rel, target, backup } of copies) {
+  for (const { rel, content, target, backup } of copies) {
     if (exists(target)) {
       const current = fs.readFileSync(target, 'utf8');
-      if (current === source) {
+      if (current === content) {
         out.write(`${rel} is up to date\n`);
         continue;
       }
       writeAtomic(backup, current);
-      writeAtomic(target, source);
+      writeAtomic(target, content);
       out.write(`updated ${rel} (previous copy saved as ${rel}.bak)\n`);
     } else {
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      writeAtomic(target, source);
+      writeAtomic(target, content);
       out.write(`installed ${rel}\n`);
     }
   }

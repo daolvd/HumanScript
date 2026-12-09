@@ -15,6 +15,8 @@ hs status
 
 Init nhận diện ngôn ngữ đích rồi tạo manifest, quy tắc, ngữ cảnh dự án, cây HumanScript và hướng dẫn agent tại chỗ. Với cấu trúc riêng, dùng `hs init --target LANG --src PATH`. CLI hiện xử lý một module native được chọn. Với dự án nhiều module, xem kết quả nhận diện trước khi init.
 
+`hs init` cài sẵn ba skill để làm việc với AI trong `.agents/skills/` và `.claude/skills/`. Agent dùng `hs` để thao tác với dự án, `humanscript-writer` để viết hoặc sửa file `.hs` dễ đọc, và `humanscript-compiler` để kiểm tra HumanScript và chuyển sang code native. Khi đồng bộ cần provider, CLI tự gửi hướng dẫn phù hợp với chiều chuyển đổi. Với dự án đã khởi tạo, chạy `hs skill update` để bổ sung các skill.
+
 | File | Vai trò |
 | --- | --- |
 | `human.manage` | Ngôn ngữ đích, build, điểm vào, chiều đồng bộ, autosync và thứ tự provider |
