@@ -8,7 +8,6 @@
 | Nhập dự án, cấu hình đồng bộ và xử lý lỗi dịch | [Quy trình dự án](workflow.vi.md) |
 | Cài, chạy và debug trong IDE | [Hướng dẫn IDE](editors.vi.md) |
 | Tải hai gói thử nghiệm và kiểm tra checksum | [Ghi chú phát hành](releases.vi.md) |
-| Đưa VSIX hoặc ZIP lên Marketplace | [Hướng dẫn phát hành](publishing.vi.md) |
 | Hiểu cú pháp và cách bộ công cụ hoạt động | [Đặc tả kỹ thuật](../spec/00-decisions.md) và [hợp đồng dữ liệu](../contracts/) |
 | Phát triển thêm hoặc chạy lại một phép kiểm chứng | [Ticket](../implementation/TICKETS.md), [báo cáo kiểm chứng](../VALIDATION.md) và [dự án mẫu](../examples/) |
 

@@ -13,4 +13,4 @@ Cài debugger hoặc adapter của ngôn ngữ đích trước khi bắt đầu 
 
 Tải [SHA256SUMS](SHA256SUMS) vào cùng thư mục chứa hai gói. Chạy `shasum -a 256 -c SHA256SUMS` trên macOS hoặc `sha256sum -c SHA256SUMS` trên Linux để kiểm tra.
 
-Xem [hướng dẫn IDE](editors.vi.md) để chạy và debug, [báo cáo kiểm chứng](../VALIDATION.md) để xem các ca đã thử và [hướng dẫn phát hành](publishing.vi.md) để gửi lên store.
+Xem [hướng dẫn IDE](editors.vi.md) để chạy và debug, và [báo cáo kiểm chứng](../VALIDATION.md) để xem các ca đã thử.

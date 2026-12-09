@@ -2,7 +2,7 @@
 
 **Tiếng Việt** · [English](README.md)
 
-[Tài liệu](docs/README.vi.md) · [Tải plugin IDE](docs/releases.vi.md) · [Phát hành lên Marketplace](docs/publishing.vi.md)
+[Tài liệu](docs/README.vi.md) · [Tải plugin IDE](docs/releases.vi.md)
 
 HumanScript cho phép viết logic ứng dụng trong file `.hs`, dùng câu tiếng Việt hoặc tiếng Anh xen với cú pháp có cấu trúc. Sau khi đồng bộ, compiler và debugger của ngôn ngữ đích chạy mã native như một dự án bình thường. Agent tham gia vào bước chuyển đổi mã.
 

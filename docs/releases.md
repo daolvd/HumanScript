@@ -13,4 +13,4 @@ Install the language's debugger or adapter before starting a native debugging se
 
 Download [SHA256SUMS](SHA256SUMS) into the same folder as both packages and run `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux.
 
-See the [editor guide](editors.md) for starting a session, the [validation report](../VALIDATION.md) for tested cases and the [publishing guide](publishing.md) for store submission.
+See the [editor guide](editors.md) for starting a session and the [validation report](../VALIDATION.md) for tested cases.

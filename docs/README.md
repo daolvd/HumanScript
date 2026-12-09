@@ -8,7 +8,6 @@
 | Adopt a project, configure sync and troubleshoot conversion | [Project workflow](workflow.md) |
 | Install, run and debug in an IDE | [Editor guide](editors.md) |
 | Download the two preview packages and verify their checksums | [Release notes](releases.md) |
-| Publish the VSIX or ZIP to a Marketplace | [Publishing guide](publishing.md) |
 | Understand the language and how the kit works | [Technical specifications](../spec/00-decisions.md) and [contracts](../contracts/) |
 | Extend the implementation or reproduce a test | [Tickets](../implementation/TICKETS.md), [validation report](../VALIDATION.md) and [fixtures](../examples/) |
 

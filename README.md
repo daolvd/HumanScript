@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[Documentation](docs/) · [IDE downloads](docs/releases.md) · [Marketplace publishing](docs/publishing.md)
+[Documentation](docs/) · [IDE downloads](docs/releases.md)
 
 HumanScript lets you write application logic in `.hs` files by mixing structured syntax with sentences in English or Vietnamese. Once you sync the files, the target language's compiler and debugger run the native code as a regular project. An agent participates during code translation.
 

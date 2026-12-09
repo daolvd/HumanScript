@@ -326,7 +326,7 @@ The parser records original arrow offsets and expands them to `else` in the tran
 | CLI tests, attempt 2 | Re-ran with `PYTHON` pointing to a Python 3.12 environment with schema dependencies. Exit 0, 124 passed and only the Godot runtime test skipped. `python tools/validate_kit.py` exited 0 in the same environment. |
 | IntelliJ build | `gradle --offline clean test buildPlugin verifyPluginStructure` exited 0 with JDK 21 and IDEA 2025.3.2. The `checkHumanWorkflow` task ran `WorkflowSmoke` on compiled Java. The JAR inside the rebuilt ZIP matches the JAR in the sandbox-tested distribution byte for byte. |
 | VS Code install and DAP tests | Isolated installation of the packaged VSIX in VS Code 1.149.0 exited 0. `node --test tools/vscode-humanscript/test/debug.test.js` exited 0 with 10 passes. The nine packaged files also present in the extension source tree matched byte for byte. |
-| Packages and documentation | ZIP and VSIX integrity and SHA-256 checks exited 0. Local guide links resolved in both languages. See the [preview packages](docs/releases.md), [checksums](docs/SHA256SUMS) and [Marketplace instructions](docs/publishing.md). |
+| Packages and documentation | ZIP and VSIX integrity and SHA-256 checks exited 0. Local guide links resolved in both languages. See the [preview packages](docs/releases.md) and [checksums](docs/SHA256SUMS). |
 
 This pass used the committed source and previous native debugger recordings. It ran no new provider conversions or interactive debugger sessions and submitted neither package to an IDE Marketplace. It added no helpers.
 

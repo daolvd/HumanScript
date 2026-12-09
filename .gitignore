@@ -17,3 +17,7 @@ __pycache__/
 
 # Local experiments and IDE playgrounds
 /playground/
+
+# Local IDE Marketplace publishing guides
+/docs/publishing.md
+/docs/publishing.vi.md
