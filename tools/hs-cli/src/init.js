@@ -264,21 +264,18 @@ function parseInitArgs(args) {
 }
 
 /**
- * Signature-level HumanScript skeleton of one native file. Bodies become unreviewed prose placeholders;
+ * Signature-level HumanScript skeleton of one native file. Bodies become unreviewed prose placeholders
+ * (no purpose: it is optional context, like a comment);
  * unsupported code is kept as native-only comments. Supported container declarations keep their hierarchy.
  */
 const SKELETON_TEXT = {
   vi: {
-    header: (f) => `/** Mục đích: CHƯA XÁC NHẬN (quan sát từ native ${f}). */`,
-    classPurpose: (n) => `CHƯA XÁC NHẬN: mục đích của class ${n}.`,
-    purpose: (k) => `CHƯA XÁC NHẬN: mục đích của ${k}.`,
+    header: (f) => `/** Tạo từ native ${f}. */`,
     body: (k) => `CHƯA XÁC NHẬN: mô tả hành vi quan sát được của ${k}.`,
     nativeOnly: 'native-only (chưa chuyển đổi)',
   },
   en: {
-    header: (f) => `/** Purpose: UNREVIEWED (observed from native ${f}). */`,
-    classPurpose: (n) => `UNREVIEWED: purpose of class ${n}.`,
-    purpose: (k) => `UNREVIEWED: purpose of ${k}.`,
+    header: (f) => `/** Generated from native ${f}. */`,
     body: (k) => `UNREVIEWED: describe the observed behavior of ${k}.`,
     nativeOnly: 'native-only (not converted)',
   },
@@ -299,11 +296,9 @@ function renderSkeleton(srcFile, text, langId = 'java', docLang = 'vi', index = 
     }
     const word = t.kind === 'interface' ? 'interface' : 'class';
     lines.push(`${t.hsHeader || `${word} ${t.name}`} {`);
-    lines.push(`    purpose("${T.classPurpose(t.name)}")`);
     for (const m of scan.members.filter((x) => x.className === t.name)) {
       if (m.kind === 'method' && m.hasBody) {
         lines.push(`    ${m.hsHeader} {`);
-        lines.push(`        purpose("${T.purpose(m.key)}")`);
         lines.push(`        ${T.body(m.key)}`);
         lines.push('    }');
       } else {

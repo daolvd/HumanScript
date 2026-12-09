@@ -11,9 +11,9 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL, fileURLToPath } = require('url');
 const { buildIndex, memberStatus } = require('./index');
-const { PLACEHOLDER_RE, exists, posix } = require('./util');
+const { exists, posix } = require('./util');
 const { mirrorFile, classShellText } = require('./project');
-const { isBalanced } = require('./scan');
+const { isBalanced, isUnreviewed } = require('./scan');
 const { hierarchyIssues, visibleMembers, knownReceiver, hasHierarchy } = require('./hierarchy');
 const { analyzeJavaEditor, importEdit, importHeader, projectImportNames, tokensOf } = require('./editor-java');
 const { formatIndentation } = require('./editor-format');
@@ -805,8 +805,8 @@ class Server {
       if (m.file !== ctx.rel) continue;
       const a = m.start;
       const b = m.start + headerLen(m);
-      if (side === 'H' && PLACEHOLDER_RE.test(m.text)) {
-        add(a, b, SEVERITY.info, 'SEM001', 'Mô tả chưa được duyệt (CHƯA XÁC NHẬN / UNREVIEWED): viết hành vi và purpose thật, rồi đồng bộ (hs sync a2b). Member còn dòng này sẽ không được gửi cho agent.');
+      if (side === 'H' && isUnreviewed(m)) {
+        add(a, b, SEVERITY.info, 'SEM001', 'Mô tả chưa được duyệt (CHƯA XÁC NHẬN / UNREVIEWED): viết hành vi thật, rồi đồng bộ (hs sync a2b). Member còn dòng này sẽ không được gửi cho agent.');
       }
       const st = memberStatus(index, m.key);
       if (st === 'changed-both') add(a, b, SEVERITY.error, 'SYNC010', 'Xung đột: cả hai bên đã đổi member này. Chọn một bên rồi sync.');

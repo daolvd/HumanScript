@@ -47,13 +47,13 @@ function setup(t) {
 
 const read = (proj, rel) => fs.readFileSync(path.join(proj, rel), 'utf8');
 const write = (proj, rel, text) => fs.writeFileSync(path.join(proj, rel), text, 'utf8');
-/** Marks every purpose as reviewed, so a member counts as reviewed once its body is written too. */
+/** Older skeletons wrote purpose placeholders; init no longer does, so this is a no-op kept for those texts. */
 const reviewed = (text) => text.replace(/purpose\("CHƯA XÁC NHẬN:[^"]*"\)/g, 'purpose("Reviewed.")');
 
 const planId = (out) => /Plan ([0-9a-f]{16})/.exec(out)[1];
 
 function sync(proj, args, env) {
-  return cli(['sync', ...args, '--dir', proj], env);
+  return cli(['sync', ...args, ...(!args.includes('--apply') && !args.includes('--preview') && !['get', 'set', 'recommend', 'enable', 'disable'].includes(args[0]) ? ['--preview'] : []), '--dir', proj], env);
 }
 
 const CONNECT_JAVA = 'String connect() {\n    String body = http.get("https://google.com");\n    return body;\n}';
@@ -536,7 +536,7 @@ function reviewedProject(t) {
 
 test('purpose-only edit in HumanScript is accepted without an agent (no --provider needed)', (t) => {
   const { proj } = reviewedProject(t);
-  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(/purpose\("Reviewed\."\)\n(\s*return http)/, 'purpose("Opens the Google page.")\n$1'));
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(/\n(\s*)(return http)/, '\n$1purpose("Opens the Google page.")\n$1$2'));
   const p = cli(['sync', 'both', '--dir', proj]);
   assert.match(p.out, /accept\s+a2b\s+GoogleService\.connect\/0/);
   const a = cli(['sync', 'both', '--apply', '--plan', planId(p.out), '--dir', proj]);
@@ -553,10 +553,19 @@ test('comment-only edit in native code is accepted without an agent', (t) => {
   assert.doesNotMatch(p.out, /render/);
 });
 
-test('a HumanScript member with an unreviewed purpose is blocked and never sent to the agent', (t) => {
+test('purpose is optional: an unreviewed purpose does not block a member whose body is written', (t) => {
   const proj = setup(t);
-  // Body written, purpose still unreviewed.
+  // Body written, purpose placeholder left as is.
   write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs').replace(PLACEHOLDER_RE, '        return http.get("https://google.com")'));
+  const p = cli(['sync', 'a2b', '--dir', proj]);
+  assert.doesNotMatch(p.out, /blocked\s+a2b\s+GoogleService\.connect\/0/);
+  assert.match(p.out, /render\s+a2b\s+GoogleService\.connect\/0/);
+});
+
+test('a member whose body still has an unreviewed line is blocked', (t) => {
+  const proj = setup(t);
+  write(proj, 'human/GoogleService.hs', read(proj, 'human/GoogleService.hs')
+    .replace(PLACEHOLDER_RE, '        CHƯA XÁC NHẬN: gọi http.get tới Google.'));
   const p = cli(['sync', 'a2b', '--dir', proj]);
   assert.match(p.out, /blocked\s+a2b\s+GoogleService\.connect\/0/);
   assert.match(p.out, /unreviewed/);

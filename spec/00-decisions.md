@@ -2,7 +2,7 @@
 MUST/SHOULD/MAY denote normative requirements, recommendations and options. This v0.3 kit supersedes v0.2. Target-neutral human source; native projects remain ordinary projects and build without an LLM after acceptance.
 
 ## Confirmed product requirements
-- Java-like class structure/braces; purpose above class. Explicit return type including void; `return` exits a function, and `-> { ... }` is the fallback immediately after a braced `if` branch; optional parameter types and fields; main {} inside class Main. Function bodies combine normal expressions/statements and natural language; AI repairs implementation not intent.
+- Java-like class structure/braces; optional purpose (see [language](01-language.md)). Explicit return type including void; `return` exits a function; `-> { ... }` is the fallback immediately after a braced `if` branch; optional parameter types and fields; main {} inside class Main. Function bodies combine normal expressions/statements and natural language; AI repairs implementation not intent.
 - human/ parallel to src/; FORWARD (HS→native) and BIDIRECTIONAL (both editable). Initial native→HS adoption also required.
 - human.manage YAML-style, short lib aliases for external frameworks/libraries, modules, configuration and deployment description. Existing package manager remains responsible for actual dependencies.
 - Autocomplete recommends real symbols/libraries, not vague text. Ambiguity fails at source. Helpers can be generated but must show where/why and how they were created.

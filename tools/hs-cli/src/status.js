@@ -5,7 +5,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Diag, exists, PLACEHOLDER_RE, writeAtomic } = require('./util');
+const { Diag, exists, writeAtomic } = require('./util');
+const { isUnreviewed } = require('./scan');
 const { loadProject, safeProjectPath } = require('./project');
 const { readAutoProviders, needsProjectBuild } = require('./sync-settings');
 const sync = require('./sync');
@@ -30,7 +31,7 @@ function statusCommand(args, out) {
   }
   const plan = sync.previewPlan(root, cfg, cfg.defaultMode, {});
   const { H, N } = plan.scans;
-  const unreviewed = [...H.members.values()].filter((m) => PLACEHOLDER_RE.test(m.text)).map((m) => m.key);
+  const unreviewed = [...H.members.values()].filter((m) => isUnreviewed(m)).map((m) => m.key);
   out.write(`  members: ${H.members.size} in human/, ${N.members.size} in ${cfg.src}/\n`);
   out.write(`  unreviewed (CHƯA XÁC NHẬN / UNREVIEWED): ${unreviewed.length}${unreviewed.length ? ` (${unreviewed.slice(0, 8).join(', ')}${unreviewed.length > 8 ? ', ...' : ''})` : ''}\n`);
   const by = (a) => plan.ops.filter((o) => o.action === a);
@@ -45,8 +46,8 @@ function statusCommand(args, out) {
   if (blocked.length) next.push(`fix ${blocked.length} blocked change(s) (see the reasons above)`);
   if (!conflicts.length && !blocked.length) {
     next.push(`hs sync${needsProjectBuild(plan, cfg) ? ' --allow-project-build' : ''} to review and confirm`);
-  }
     if (renders.length && !cfg.providers.length) next.push('set provider in human.manage to translate pending changes');
+  }
   out.write(`next: ${next.join('\n      ')}\n`);
   return 0;
 }

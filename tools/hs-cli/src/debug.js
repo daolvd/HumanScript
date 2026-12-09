@@ -5,8 +5,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { readSide, loadProject, safeProjectPath } = require('./project');
 const { computePlan } = require('./sync');
-const { isBalanced } = require('./scan');
-const { Diag, PLACEHOLDER_RE, listFiles, sha256 } = require('./util');
+const { isBalanced, isUnreviewed } = require('./scan');
+const { Diag, listFiles, sha256 } = require('./util');
 const { mask } = require('./langs/brace');
 const { readSteps } = require('./debug-steps');
 
@@ -102,7 +102,7 @@ function readDebugSnapshot(root) {
   }
   for (const [id, h] of plan.scans.H.members) {
     const n = plan.scans.N.members.get(id);
-    if (!n || !plan.base.H[id] || !plan.base.N[id] || PLACEHOLDER_RE.test(h.text) || PLACEHOLDER_RE.test(h.purpose?.text || '')) continue;
+    if (!n || !plan.base.H[id] || !plan.base.N[id] || isUnreviewed(h)) continue;
     const header = entryLine(plan.scans.H.files.get(h.file).text, h, 'hs');
     const human = header && plan.scans.H.files.get(h.file).text.slice(0, h.start).split('\n').length;
     const native = entryLine(plan.scans.N.files.get(n.file).text, n, cfg.language);

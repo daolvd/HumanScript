@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { scanSource } = require('../src/scan');
+const { scanSource, scanTexts, alignHumanToNative } = require('../src/scan');
 const { lowerElseArrows } = require('../src/langs/hs-branches');
 const { renderSkeleton } = require('../src/init');
 const { langFor, langForFile } = require('../src/langs');
@@ -637,3 +637,56 @@ for (const [sdk, xcodeSdk] of [['iphonesimulator', 'iphoneos'], ['macosx', 'maco
     assert.match(native, /WindowGroup \{ Text\(String\(total\(3\)\)\) \}/);
   });
 }
+
+test('Rust: alignHumanToNative maps Java camelCase methods and UpperCamelCase module containers', () => {
+  const N = scanTexts([{
+    file: 'src/cli_controller.rs',
+    text: 'pub struct Builder;\nimpl Builder {\n    pub fn build_single_part(&self, part_type: i32) -> i32 { part_type }\n}\nfn run_cli() -> i32 { 0 }\n',
+  }], 'rust');
+  const rawH = scanTexts([{
+    file: 'human/cli_controller.hs',
+    text: 'class Builder {\n    int buildSinglePart(int partType) { return partType; }\n}\nclass CliController {\n    int runCli() { return 0; }\n}\n',
+  }], 'hs');
+  const H = alignHumanToNative(rawH, N, 'rust');
+  assert.deepEqual([...H.members.keys()].sort(), ['Builder.build_single_part/1', 'cli_controller.run_cli/0']);
+  assert.equal(H.members.get('Builder.build_single_part/1').humanName, 'buildSinglePart');
+  assert.equal(H.types.has('cli_controller'), true);
+  assert.equal(H.types.has('CliController'), false);
+});
+
+test('Rust: alignHumanToNative reports SEM002 when snake_case and camelCase claim the same native member', () => {
+  const N = scanTexts([{
+    file: 'src/calc.rs',
+    text: 'pub struct Calc;\nimpl Calc {\n    pub fn add_one(x: i32) -> i32 { x + 1 }\n}\n',
+  }], 'rust');
+  const rawH = scanTexts([{
+    file: 'human/calc.hs',
+    text: 'class Calc {\n    int add_one(int x) { return x + 1; }\n    int addOne(int x) { return x + 1; }\n}\n',
+  }], 'hs', { collect: true });
+  const H = alignHumanToNative(rawH, N, 'rust', { collect: true });
+  assert.equal(H.errors.length, 1);
+  assert.equal(H.errors[0].code, 'SEM002');
+});
+
+test('Rust: camelCase HumanScript method syncs to existing snake_case Rust method', { skip: !toolAvailable('cargo') && 'cargo not installed' }, (t) => {
+  const root = project(t, {
+    'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n',
+    'src/calc.rs': 'pub struct Calc;\n\nimpl Calc {\n    pub fn add_pair(&self, left_val: i32, right_val: i32) -> i32 {\n        left_val + right_val\n    }\n}\n',
+    'src/main.rs': 'mod calc;\nfn main() {\n    assert_eq!(calc::Calc.add_pair(2, 5), 7);\n}\n',
+  });
+  const human = path.join(root, 'human', 'calc.hs');
+  fs.writeFileSync(human, 'class Calc {\n    int addPair(int leftVal, int rightVal) {\n        return leftVal + rightVal;\n    }\n}\n');
+  const env = {
+    HS_MOCK_RENDERS: mockMap(t, {
+      'a2b:Calc.add_pair/2': 'pub fn add_pair(&self, left_val: i32, right_val: i32) -> i32 {\n        left_val + right_val\n    }',
+    }),
+  };
+  const preview = cli(['sync', 'a2b', '--preview', '--dir', root], env);
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, /render\s+a2b\s+Calc\.add_pair\/2/);
+  const applied = cli(['sync', 'a2b', '--apply', '--plan', planId(preview.out), '--provider', 'mock', '--dir', root], env);
+  assert.equal(applied.code, 0, applied.err || applied.out);
+  const status = cli(['status', '--dir', root]);
+  assert.equal(status.code, 0, status.err);
+  assert.doesNotMatch(status.out, /render|blocked|conflict/);
+});

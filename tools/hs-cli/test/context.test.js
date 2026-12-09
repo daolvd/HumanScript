@@ -32,7 +32,7 @@ test('Java translation prompts preserve mixed control flow and explain prose ste
 
 test('translation prompts use compiler guidance for native code and writer guidance for HumanScript', () => {
   const compilerRule = 'Preserve comparison boundaries, iteration and branch order';
-  const writerRule = 'Write each step in execution order';
+  const writerRule = 'Trace operations in execution order';
   const forward = buildPrompt(req);
   const reverse = buildPrompt({ ...req, dir: 'b2a' });
   assert.ok(forward.includes(compilerRule));
@@ -148,11 +148,11 @@ test('java source ignores purpose statements (native code is not HumanScript)', 
   assert.equal(r.members[0].key, 'A.purpose/1');
 });
 
-test('hs init skeleton writes purpose placeholders for classes and bodies', () => {
+test('hs init skeleton writes no purpose (optional context, like a comment) and keeps the body placeholder', () => {
   const sk = renderSkeleton('src/Calc.java', 'class Calc {\n  int add(int a, int b) {\n    return a + b;\n  }\n}\n');
-  assert.match(sk, /purpose\("CHƯA XÁC NHẬN: mục đích của class Calc\."\)/);
-  assert.match(sk, /purpose\("CHƯA XÁC NHẬN: mục đích của Calc\.add\/2\."\)/);
+  assert.doesNotMatch(sk, /purpose/);
+  assert.match(sk, /CHƯA XÁC NHẬN: mô tả hành vi quan sát được của Calc\.add\/2\./);
   const back = scanSource(sk, 'hs');
-  assert.equal(back.types[0].purpose.text, 'CHƯA XÁC NHẬN: mục đích của class Calc.');
-  assert.equal(back.members[0].purpose.text, 'CHƯA XÁC NHẬN: mục đích của Calc.add/2.');
+  assert.equal(back.types[0].purpose, null);
+  assert.equal(back.members[0].purpose, null);
 });

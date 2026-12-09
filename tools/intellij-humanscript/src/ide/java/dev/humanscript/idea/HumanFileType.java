@@ -3,10 +3,13 @@ package dev.humanscript.idea;
 import com.intellij.extapi.psi.ASTWrapperPsiElement;
 import com.intellij.extapi.psi.PsiFileBase;
 import com.intellij.ide.highlighter.JavaFileHighlighter;
+import com.intellij.ide.highlighter.JavaHighlightingColors;
 import com.intellij.lang.ASTNode;
 import com.intellij.lang.Language;
 import com.intellij.lang.ParserDefinition;
+import com.intellij.lexer.DelegateLexer;
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.fileTypes.LanguageFileType;
 import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory;
@@ -18,9 +21,11 @@ import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.JavaTokenType;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.IFileElementType;
 import com.intellij.psi.tree.TokenSet;
 import java.nio.file.Files;
+import java.util.Set;
 import javax.swing.Icon;
 import org.jetbrains.annotations.NotNull;
 
@@ -60,9 +65,31 @@ public final class HumanFileType extends LanguageFileType {
     }
 
     public static final class Highlighter extends SyntaxHighlighterFactory {
+        private static final Set<String> DECLARATIONS = Set.of("let", "var", "const", "function", "async", "export");
+        private static final IElementType DECLARATION_KEYWORD = new IElementType("DECLARATION_KEYWORD", LANGUAGE);
+
         @Override
         public @NotNull SyntaxHighlighter getSyntaxHighlighter(Project project, VirtualFile file) {
-            return new JavaFileHighlighter();
+            return new JavaFileHighlighter() {
+                @Override public @NotNull Lexer getHighlightingLexer() {
+                    // Apply the extra keywords in the editor lexer without changing PSI token types.
+                    return new DelegateLexer(super.getHighlightingLexer()) {
+                        @Override public IElementType getTokenType() {
+                            IElementType token = super.getTokenType();
+                            if (token == JavaTokenType.IDENTIFIER && DECLARATIONS.contains(getTokenText())) {
+                                return DECLARATION_KEYWORD;
+                            }
+                            return token;
+                        }
+                    };
+                }
+
+                @Override public TextAttributesKey @NotNull [] getTokenHighlights(IElementType token) {
+                    return token == DECLARATION_KEYWORD
+                        ? pack(JavaHighlightingColors.KEYWORD)
+                        : super.getTokenHighlights(token);
+                }
+            };
         }
     }
 

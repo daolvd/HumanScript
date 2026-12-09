@@ -117,6 +117,12 @@ Thay `PLAN_ID` bằng ID trong bản xem trước. Apply đối chiếu nội du
 
 Bản xem trước liệt kê các hàm có thể chuyển, gồm cả điểm vào nhận diện được như `main` của Java, và đếm những mục chỉ có ở native theo từng file. HumanScript dùng chữ ký và khối lệnh quen thuộc kiểu Java. Dùng câu đời thường để mô tả việc cần làm, ví dụ “Thêm một món vào giỏ hàng.” Giữ các quy tắc ảnh hưởng kết quả, như giới hạn số món, và dùng cú pháp có cấu trúc ở chỗ cần diễn đạt chính xác. Với Rust, `i32` hiển thị là `int` và `bool` là `boolean`. Kiểu phụ thuộc nền tảng như `usize` giữ tên native.
 
+### Tùy chỉnh Writer skill theo cách nhóm bạn đọc code
+
+Mỗi dự án nên tự chọn cách viết HumanScript. Mở `humanscript-writer/SKILL.md` trong `.agents/skills/` nếu dùng Codex, hoặc `.claude/skills/` nếu dùng Claude. Viết lại mục **Project writing rules**, thay ví dụ trong `references/style-examples.md` bằng ví dụ từ dự án, rồi yêu cầu agent dùng skill đó khi sửa `.hs`. Quy ước kiểu Java là điểm khởi đầu. Chọn dạng cú pháp mà adapter hỗ trợ và ghi rõ cách nhóm bạn muốn diễn giải nguồn gọi hàm, từng quyết định và nơi nhận kết quả. Ví dụ, có thể yêu cầu thêm một dòng đầu vào → đầu ra cho các hàm áp dụng giới hạn nghiệp vụ. [Mẫu Writer skill](skills/humanscript-writer/SKILL.md)
+
+Để áp dụng cùng cách viết khi chạy `hs sync b2a`, sửa thêm mục **Provider guidance** trong Writer skill của bản kit mà bạn dùng. CLI đọc mục này từ kit. Khi chạy `hs skill update`, CLI lưu bản project đã chỉnh vào file `.bak` trước khi cập nhật.
+
 ### Dùng CodeGraph với bot dịch Java
 
 Nếu máy đã có [CodeGraph](https://github.com/colbymchenry/codegraph), chạy các lệnh sau trong thư mục có `human.manage`.

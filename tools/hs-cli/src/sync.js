@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { Diag, sha256, hashFile, exists, writeAtomic, writeNew, posix } = require('./util');
-const { scanTexts, scanSource, isBalanced } = require('./scan');
+const { scanTexts, scanSource, isBalanced, isUnreviewed, snakeToCamel, alignHumanToNative } = require('./scan');
 const { readSide, mirrorFile, readProjectContext, nativeFiles, safeProjectPath, loadProject } = require('./project');
 const { langFor, scanner } = require('./langs');
 const { lowerElseArrows } = require('./langs/hs-branches');
@@ -22,7 +22,6 @@ const { nativeContext } = require('./native-context');
 const { codeGraphLookup } = require('./codegraph');
 const { isJvmProject } = require('./langs/jvm-project');
 const { renderMany, verifyMany, AgentUnavailable } = require('./providers');
-const { PLACEHOLDER_RE } = require('./util');
 const { hasHierarchy, hierarchyIndex, hierarchyIssues } = require('./hierarchy');
 
 const MODE_ALIASES = {
@@ -50,10 +49,9 @@ function saveBaseline(root, baseline) {
 }
 
 function scanBoth(root, cfg) {
-  return {
-    H: scanTexts(readSide(root, cfg.human, '.hs'), 'hs'),
-    N: scanTexts(readSide(root, cfg.src, cfg.ext), cfg.language),
-  };
+  const N = scanTexts(readSide(root, cfg.src, cfg.ext), cfg.language);
+  const H = alignHumanToNative(scanTexts(readSide(root, cfg.human, '.hs'), 'hs'), N, cfg.language);
+  return { H, N };
 }
 
 function isInitialScaffold(member) {
@@ -187,9 +185,9 @@ function computePlan(root, cfg, mode, options = {}) {
 
   for (const op of ops) {
     if (op.action !== 'render' && op.action !== 'delete') continue;
-    if (op.action === 'render' && op.dir === 'a2b' && PLACEHOLDER_RE.test(op.sourceText)) {
+    if (op.action === 'render' && op.dir === 'a2b' && H.members.has(op.key) && isUnreviewed(H.members.get(op.key))) {
       op.action = 'blocked';
-      op.reason = 'unreviewed: this HumanScript member still has a CHƯA XÁC NHẬN / UNREVIEWED line (body or purpose); write the real text first. Nothing is sent to the agent.';
+      op.reason = 'unreviewed: this HumanScript member still has a CHƯA XÁC NHẬN / UNREVIEWED line in its body; write the real text first. Nothing is sent to the agent.';
       continue;
     }
     if (mode === 'a2b' && op.dir === 'b2a') {
@@ -360,7 +358,7 @@ function formatPlan(plan, includeTexts) {
 }
 
 /** Checks that the candidate is exactly one member with the expected key and kind, in the target language. */
-function validateCandidate(member, key, kind, lang, requireOverride = false, expectedHeader = null) {
+function validateCandidate(member, key, kind, lang, requireOverride = false, expectedHeader = null, nativeLang = lang) {
   if (lang === 'python' && !/^(?:async\s+)?def\s/.test(member.trimStart())) {
     throw new Diag(2, `GEN001 candidate for ${key} must start with its Python function declaration`);
   }
@@ -375,7 +373,11 @@ function validateCandidate(member, key, kind, lang, requireOverride = false, exp
     throw new Diag(2, `GEN001 candidate for ${key} must end with its Python function body`);
   }
   const tail = (k) => k.slice(k.indexOf('.') + 1);
-  if (tail(got.key) !== tail(key)) throw new Diag(2, `GEN001 candidate is ${tail(got.key)}, expected ${tail(key)}`);
+  const expectedTail = tail(key);
+  const sameTail = tail(got.key) === expectedTail
+    || (lang === 'hs' && nativeLang === 'rust' && got.kind === 'method'
+      && tail(got.key) === `${snakeToCamel(expectedTail.split('/')[0])}/${got.arity}`);
+  if (!sameTail) throw new Diag(2, `GEN001 candidate is ${tail(got.key)}, expected ${expectedTail}`);
   if (got.kind !== kind) throw new Diag(2, `GEN001 candidate is a ${got.kind}, expected a ${kind}`);
   if (requireOverride && !got.override) throw new Diag(2, `GEN001 candidate for ${key} must preserve override`);
   const candidateHeader = lang === 'python' ? got.text.split('\n', 1)[0].trim() : got.header;
@@ -521,7 +523,9 @@ function applyLocked(root, cfg, mode, opts) {
     dir: op.dir, key: op.key, kind: op.sourceKind,
     sourceText: op.dir === 'a2b' ? lowerElseArrows(plan.scans.H.members.get(op.key)) : op.sourceText,
     targetText: op.adopt ? null : op.targetText, context: projectContext, purpose: op.purpose,
-    humanHeader: op.dir === 'b2a' && op.sourceKind === 'method' ? scanNative.members.get(op.key).hsHeader : null,
+    humanHeader: op.dir === 'b2a' && op.sourceKind === 'method'
+      ? (plan.scans.H.members.get(op.key)?.humanKey ? plan.scans.H.members.get(op.key).header : scanNative.members.get(op.key).hsHeader)
+      : null,
     className: op.className, native: nativeContext(cfg, scanNative, op, relatedSymbols?.(op)), ...promptLabels(cfg, op.dir),
   }));
   // Agents run in parallel; each result is checked before anything is written.
@@ -538,7 +542,7 @@ function applyLocked(root, cfg, mode, opts) {
     const canonicalHuman = op.dir === 'b2a' && (cfg.language === 'rust' || (op.adopt && cfg.language === 'java'));
     const header = canonicalHuman ? reqs[i].humanHeader
       : op.targetLang === 'python' ? existing?.text.split('\n', 1)[0].trim() : existing?.header;
-    candidates.set(op, validateCandidate(r.member, op.key, op.sourceKind, op.targetLang, op.requireOverride, header));
+    candidates.set(op, validateCandidate(r.member, op.key, op.sourceKind, op.targetLang, op.requireOverride, header, cfg.language));
   });
   checkAgentResults(results);
   // Check each translation against its source in a separate provider call.
@@ -611,7 +615,9 @@ function applyLocked(root, cfg, mode, opts) {
       for (const [file, text] of newTexts) if (file.endsWith(side === 'H' ? '.hs' : cfg.ext)) files.set(file, text);
       return scanTexts([...files].map(([file, text]) => ({ file, text })), lang);
     };
-    const issues = hierarchyIssues(scanCandidate('H', 'hs'), scanCandidate('N', cfg.language), cfg.language);
+    const nextN = scanCandidate('N', cfg.language);
+    const nextH = alignHumanToNative(scanCandidate('H', 'hs'), nextN, cfg.language);
+    const issues = hierarchyIssues(nextH, nextN, cfg.language);
     if (issues.length) throw new Diag(2, `GEN001 ${issues[0].reason}; nothing written`);
   }
   if (checkNative) {

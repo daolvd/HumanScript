@@ -8,6 +8,11 @@ const COMPILER_SKILL = 'humanscript-compiler';
 const WRITER_SKILL = 'humanscript-writer';
 const SKILL_NAMES = ['hs', COMPILER_SKILL, WRITER_SKILL];
 const SKILL_DIRS = ['.claude/skills', '.agents/skills'];
+const HUMANSCRIPT_REFERENCES = [
+  'references/00-decisions.md',
+  'references/01-language.md',
+  'references/06-recommendation-lsp.md',
+];
 const UPSTREAM_SKILL = 'https://raw.githubusercontent.com/daolvd/HumanScript/main/skills/hs/SKILL.md';
 
 function readSkill(name) {
@@ -16,8 +21,13 @@ function readSkill(name) {
 
 function bundledSkills() {
   return SKILL_NAMES.flatMap((name) => {
-    const content = readSkill(name);
-    return SKILL_DIRS.map((dir) => ({ name, rel: `${dir}/${name}/SKILL.md`, content }));
+    const files = ['SKILL.md'];
+    if (name === COMPILER_SKILL || name === WRITER_SKILL) files.push(...HUMANSCRIPT_REFERENCES);
+    if (name === WRITER_SKILL) files.push('references/style-examples.md');
+    return files.flatMap((file) => {
+      const content = fs.readFileSync(path.join(SKILLS_ROOT, name, file), 'utf8');
+      return SKILL_DIRS.map((dir) => ({ name, rel: `${dir}/${name}/${file}`, content }));
+    });
   });
 }
 

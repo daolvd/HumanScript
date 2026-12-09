@@ -4,7 +4,7 @@
 // 'hs' for HumanScript). This module dispatches to them and builds the per-side index used by sync,
 // init and the language server. Member key: `Class.name/arity` for methods, `Class.#name` for fields.
 
-const { Diag, sha256, normalizeWs } = require('./util');
+const { Diag, sha256, normalizeWs, PLACEHOLDER_RE } = require('./util');
 const { scanner } = require('./langs');
 
 /** Scans one text. lang is 'hs' or a native language id (java, javascript, typescript, python, rust). */
@@ -148,4 +148,88 @@ function logicText(mem, lang) {
   return normalizeWs(stripComments(t, lang));
 }
 
-module.exports = { scanSource, scanTexts, isBalanced, stripComments, logicText };
+/** True when the behavior part of a HumanScript member still has an unreviewed marker. Purpose is optional and never counts. */
+function isUnreviewed(mem) {
+  return PLACEHOLDER_RE.test(logicText(mem, 'hs'));
+}
+
+/** Converts a Rust snake_case identifier to Java lowerCamelCase while keeping any leading underscore. */
+function snakeToCamel(name) {
+  return name.replace(/(?<=.)_([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+}
+
+/** Converts a Rust snake_case module name to Java UpperCamelCase. */
+function snakeToPascal(name) {
+  return snakeToCamel(name).replace(/^[a-z]/, (ch) => ch.toUpperCase());
+}
+
+/**
+ * Aligns Java-style camelCase/UpperCamelCase HumanScript members and module containers to their unique
+ * canonical snake_case counterparts in Rust. Exact matches always stay untouched; ambiguous matches fail
+ * with SEM002 instead of guessing. Other target languages are returned as-is.
+ */
+function alignHumanToNative(H, N, nativeLang, opts = {}) {
+  if (nativeLang !== 'rust') return H;
+  const fail = (message, file) => {
+    if (!opts.collect) throw new Diag(2, `SEM002 ${message}`);
+    H.errors.push({ file, code: 'SEM002', message });
+  };
+  const nativeList = [...N.members.values()];
+  const claimed = new Map();
+  const members = new Map();
+  const remappedByOldKey = new Map();
+  const pending = [];
+  for (const [key, hm] of H.members) {
+    if (N.members.has(key)) {
+      claimed.set(key, hm);
+      members.set(key, hm);
+    } else {
+      pending.push(hm);
+    }
+  }
+  const matches = (hm, nm) => nm.kind === hm.kind
+    && nm.arity === hm.arity
+    && (nm.className === hm.className || snakeToPascal(nm.className) === hm.className)
+    && (nm.name === hm.name || snakeToCamel(nm.name) === hm.name);
+  for (const hm of pending) {
+    const hits = nativeList.filter((nm) => matches(hm, nm));
+    if (hits.length === 1) {
+      const target = hits[0];
+      const prior = claimed.get(target.key);
+      if (prior) {
+        fail(`ambiguous Rust mapping: ${prior.humanKey || prior.key} (${prior.file}) and ${hm.key} (${hm.file}) both map to ${target.key}`, hm.file);
+        members.set(hm.key, hm);
+        continue;
+      }
+      const next = { ...hm, key: target.key, className: target.className, humanKey: hm.key, humanClassName: hm.className, humanName: hm.name };
+      claimed.set(target.key, next);
+      members.set(target.key, next);
+      remappedByOldKey.set(hm.key, next);
+    } else if (hits.length > 1) {
+      fail(`ambiguous Rust mapping for ${hm.key}: matches ${hits.map((x) => x.key).join(', ')}`, hm.file);
+      members.set(hm.key, hm);
+    } else {
+      members.set(hm.key, hm);
+    }
+  }
+  const types = new Map(H.types);
+  for (const [nName] of N.types) {
+    if (types.has(nName)) continue;
+    const pascal = snakeToPascal(nName);
+    const hType = H.types.get(pascal);
+    if (hType) {
+      types.set(nName, { ...hType, name: nName, humanName: hType.name });
+      if (!N.types.has(pascal)) types.delete(pascal);
+    }
+  }
+  const files = new Map();
+  for (const [file, entry] of H.files) {
+    const updatedMembers = remappedByOldKey.size
+      ? entry.scan.members.map((m) => remappedByOldKey.get(m.key) || m)
+      : entry.scan.members;
+    files.set(file, { ...entry, scan: { ...entry.scan, members: updatedMembers } });
+  }
+  return { ...H, files, types, members };
+}
+
+module.exports = { scanSource, scanTexts, isBalanced, stripComments, logicText, isUnreviewed, snakeToCamel, snakeToPascal, alignHumanToNative };

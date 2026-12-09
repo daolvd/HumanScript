@@ -1,6 +1,8 @@
 # 06 — Index, recommendation and language server
 Use SQLite local metadata: symbols(id,module,qualified_name,signature,visibility,purpose,contract_hash,source_hash); edges(from,to,kind,confidence); spans(symbol,view,path,start,end); libraries(alias,coordinate,version,contract_hash); FTS index for purpose/function text; optional multilingual embeddings for semantic ranking. Index version keyed to accepted/workspace revisions; invalidation at symbol + contract edges. Distinguish actual resolved calls from predicted dynamic edges.
 
+The CLI can use a local CodeGraph index as a Java call hint during a confirmed sync with `HS_CODEGRAPH=1`. It checks the caller and callee against the current managed Java scan and adds eligible signatures to the existing context limit. Missing or unusable graph data falls back to the native scan. Preview, LSP, accepted IDs and build checks use the HumanScript indexes and gates.
+
 ## Completion
 Given cursor, local variables, expected return, project lib/profile and phrase, retrieve exact symbol/lexical then optional multilingual semantic matches. Filter scope, type, target, dependency and effects; rank existing functions, composable functions, allowed library API, new helper proposal. Type mismatch candidates explain mismatch but are not auto-inserted. Do not call model each keystroke. Debounce semantic completion, cache, cancel stale requests, target warm lexical p95 <150ms measured locally (goal, not result). Insert true symbol reference via explicit call (`HttpService.get(url)`), or structured prose link token resolved to stable ID. If multiple overloads unresolved -> diagnostic; no invented function. Library installs require review.
 
@@ -10,6 +12,7 @@ Implement standard initialize, textDocument/didOpen/change/save/close, completio
 The language server republishes diagnostics for open files when the project's accepted baseline changes. `hs ide refresh [ROOT]` also requests a diagnostic refresh after an external sync, including a no-op. The request writes a local marker under `.human/run/`. Diagnostic ranges use the current editor buffers, including unsaved changes.
 
 ## Scale
+
 Index entire project deterministically; AI sees small context packet per function. Benchmark 5k/50k synthetic symbols; measure index time, peak RSS, completion latency, model input tokens, dirty function invalidations. No quality claim until benchmark. For reflective frameworks, use profile + native analysis and conservatively report uncertain edges.
 
 ## Editing mixed HumanScript and Java

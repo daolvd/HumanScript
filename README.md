@@ -109,6 +109,12 @@ Replace `PLAN_ID` with the ID from the preview. Apply checks the generated descr
 
 The preview lists functions it can adopt, including recognized entry points such as Java's `main`, and counts native-only entries by file. HumanScript uses familiar Java-style declarations and blocks. Explain the work in everyday language, such as “Add one item to the cart.” Keep rules that affect the result, such as a maximum count, and use structured code where it makes an exact rule easier to read. In Rust, `i32` appears as `int` and `bool` as `boolean`. Types with platform-specific behavior, such as `usize`, retain their native names.
 
+### Customize your Writer skill
+
+Give each project its own HumanScript writing style. Open the installed `humanscript-writer/SKILL.md` under `.agents/skills/` for Codex or `.claude/skills/` for Claude. Rewrite **Project writing rules** in your team's words and replace the examples in `references/style-examples.md`. Tell the agent to use that skill for `.hs` edits. Java naming and braced control flow are starting points. Choose syntax forms your adapter supports, and show how your team wants to explain what calls a function, its decisions and where the result goes. For example, require a short input → output example on functions that apply a business limit. [Writer skill template](skills/humanscript-writer/SKILL.md)
+
+To apply the same style to automated adoption via `hs sync b2a`, also edit **Provider guidance** in the Writer skill in your own kit checkout. The CLI reads that section from the kit. `hs skill update` saves a `.bak` of a changed project copy before refreshing it.
+
 ### Use CodeGraph with Java
 
 With CodeGraph installed, run these commands in the directory that contains `human.manage`.

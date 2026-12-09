@@ -15,6 +15,9 @@ const CLI_DIR = path.resolve(__dirname, '..');
 const BIN = path.join(CLI_DIR, 'bin', 'hs.js');
 const ROOT = path.resolve(CLI_DIR, '..', '..');
 const EXAMPLE_RULES = path.join(ROOT, 'examples', 'http-java', 'human.rules');
+const SKILL_DIRS = ['.agents/skills', '.claude/skills'];
+const CUSTOM_SKILLS = ['humanscript-compiler', 'humanscript-writer'];
+const REFERENCE_FILES = ['00-decisions.md', '01-language.md', '06-recommendation-lsp.md'];
 
 function hs(args) {
   const r = spawnSync(process.execPath, [BIN, ...args, ...(args[0] === 'init' ? ['--offline'] : [])], { encoding: 'utf8' });
@@ -49,14 +52,20 @@ test('fresh project: creates the project files and nothing else', (t) => {
   assert.deepEqual(
     listAll(proj).sort(),
     ['.agents', '.agents/skills', '.claude', '.claude/skills',
-     ...['.agents/skills', '.claude/skills'].flatMap((dir) => ['hs', 'humanscript-compiler', 'humanscript-writer']
-       .flatMap((name) => [`${dir}/${name}`, `${dir}/${name}/SKILL.md`])),
+     ...SKILL_DIRS.flatMap((dir) => [
+       `${dir}/hs`, `${dir}/hs/SKILL.md`,
+       ...CUSTOM_SKILLS.flatMap((name) => [
+         `${dir}/${name}`, `${dir}/${name}/SKILL.md`, `${dir}/${name}/references`,
+         ...REFERENCE_FILES.map((file) => `${dir}/${name}/references/${file}`),
+         ...(name === 'humanscript-writer' ? [`${dir}/${name}/references/style-examples.md`] : []),
+       ]),
+     ]),
      '.human', '.human/baseline.json', '.human/maps.json',
      'AGENTS.md', 'CLAUDE.md', 'human', 'human.manage', 'human.rules', 'project.context.md', 'human/.gitkeep', 'src'].sort()
   );
 });
 
-test('agent instructions route writing and conversion, and skill update backfills both skills', (t) => {
+test('agent instructions route writing and conversion, and skill update backfills both complete skills', (t) => {
   const proj = tmpDir(t);
   for (const language of ['vi', 'en']) {
     const root = path.join(proj, language);
@@ -64,18 +73,30 @@ test('agent instructions route writing and conversion, and skill update backfill
     const init = hs(['init', '--offline', '--doc-lang', language, '--dir', root]);
     assert.equal(init.code, 0, init.stderr);
     const instructions = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
-    for (const name of ['humanscript-compiler', 'humanscript-writer']) {
+    for (const name of CUSTOM_SKILLS) {
       assert.ok(instructions.includes(`.agents/skills/${name}/SKILL.md`));
-      for (const dir of ['.agents/skills', '.claude/skills']) {
-        fs.unlinkSync(path.join(root, dir, name, 'SKILL.md'));
+      for (const dir of SKILL_DIRS) {
+        const installed = path.join(root, dir, name);
+        fs.unlinkSync(path.join(installed, 'SKILL.md'));
+        fs.rmSync(path.join(installed, 'references'), { recursive: true });
       }
     }
     const update = hs(['skill', 'update', '--dir', root]);
     assert.equal(update.code, 0, update.stderr);
-    for (const name of ['humanscript-compiler', 'humanscript-writer']) {
-      for (const dir of ['.agents/skills', '.claude/skills']) {
-        const content = fs.readFileSync(path.join(root, dir, name, 'SKILL.md'), 'utf8');
+    for (const name of CUSTOM_SKILLS) {
+      for (const dir of SKILL_DIRS) {
+        const installed = path.join(root, dir, name);
+        const content = fs.readFileSync(path.join(installed, 'SKILL.md'), 'utf8');
         assert.ok(content.startsWith(`---\nname: ${name}\n`));
+        for (const file of REFERENCE_FILES) {
+          assert.ok(content.includes(`(references/${file})`));
+          assert.deepEqual(fs.readFileSync(path.join(installed, 'references', file)), fs.readFileSync(path.join(ROOT, 'spec', file)));
+        }
+        if (name === 'humanscript-writer') {
+          assert.ok(content.includes('(references/style-examples.md)'));
+          assert.equal(fs.readFileSync(path.join(installed, 'references/style-examples.md'), 'utf8'),
+            fs.readFileSync(path.join(ROOT, 'skills', name, 'references/style-examples.md'), 'utf8'));
+        }
       }
     }
   }

@@ -8,10 +8,10 @@ class UserCache {
         Lưu user vào Redis theo user.id trong 300 giây.
     }
     Optional<User> get(long id) {
-        -> Lấy user từ Redis theo id.
+        return Lấy user từ Redis theo id.
     }
     boolean exists(id) {
-        -> Redis.exists(id)
+        return Redis.exists(id)
     }
 }
 /** Khởi chạy ứng dụng. */
@@ -26,7 +26,7 @@ Imports are project symbols or lib aliases, not Java package names by default. E
 ## Grammar sketch (EBNF, not parser generator source)
 ```ebnf
 file = [packageDecl], {importDecl}, {typeDecl} ;
-typeDecl = purposeComment, ( classDecl | interfaceDecl | traitImpl ) ;
+typeDecl = [purposeComment], ( classDecl | interfaceDecl | traitImpl ) ;
 classDecl = ['abstract'], 'class', identifier, [typeParams], ['extends', identifier],
             ['implements', typeNames], '{', {member}, '}' ;
 interfaceDecl = 'interface', identifier, ['extends', typeNames], '{', {member}, '}' ;
@@ -50,6 +50,16 @@ type = identifier, ['<', type, {',', type}, '>'], { '[]' } ;
 terminator = ';' | logicalNewline | beforeClosingBrace ;
 ```
 Lexer must track strings, comments, escapes, delimiter depth and source offsets. URL `https://` in prose is not comment syntax. Structured expressions use precedence (unary, multiplicative, additive, comparison, equality, &&, ||); calls and member access; no JS truthiness or implicit coercion. Recognize explicit structured prefixes before prose; syntax failures of known code forms => SYN diagnostic; mixed ambiguous lines can use intent block. `return` accepts a structured expression or prose return intent, never both competing interpretations. Newlines in nested expression delimiters do not terminate. Multiline prose continuation indented or explicit intent block; preserve original spans. Full grammar requires golden parse tests before freezing.
+
+## Writing style
+
+HumanScript is written so a person can understand the logic as fast as possible. The translating agent supplies ordinary implementation detail.
+
+- Use short lines for the main steps. Projects can use indented prose to explain conditional behavior or use the braced statements below to express exact conditions. Write returns with `return`.
+- Say what a reader must know to be safe: side effects, failure and refusal cases, security checks, limits, and conditions that change the result.
+- Leave out plumbing: copies, casts, framework calls, string building.
+- Do not write a bare function or variable name as a step. Say what happens in words and put the name after it, e.g. `show the answer (showSyncResult)`. Give an example value when a parameter name is not obvious.
+- State exact values only where they are a contract (strings, formats, orderings other code or tests depend on). Tests, not longer prose, hold the details.
 
 ## Mixing structured code and prose
 
@@ -86,6 +96,7 @@ purpose {
 ```
 - A class purpose is a purpose statement anywhere in the class body. Put it first by convention.
 - A function purpose is a purpose statement as the first statement of the function body.
+- Purpose is optional context for classes and functions, like a comment: it tells readers and agents what the code is for. `hs init` does not write purpose placeholders. A missing purpose is not a diagnostic, and an unreviewed purpose placeholder does not block sync; only the behavior lines do.
 - A class or function has at most one purpose. A second one is a SEM error (not yet enforced by the CLI).
 - `/** ... */` and `//` are ordinary comments and never count as purpose. They may still explain code.
 - Purpose is part of the member text: changing it counts as a change to the member for sync.
