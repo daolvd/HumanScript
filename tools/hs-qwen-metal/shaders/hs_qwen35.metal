@@ -1,0 +1,6 @@
+#include "common.h"
+#include "gemm_q4g64.metal"
+#include "fa4_paged.metal"
+#include "deltanet.metal"
+#include "lora_f16.metal"
+#include "vision_f16.metal"
